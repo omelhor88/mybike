@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>MyBike — Indoor Cycling</title>
+<style>
+:root{color-scheme:dark;--panel:#131e30;--panel2:#1a2940;--line:#263750;--muted:#9aabc2;--text:#f4f7fb;--accent:#36d399}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1220,#101d31);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:18px max(16px,calc((100vw - 1180px)/2));display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#0d1728ef;position:sticky;top:0;z-index:5}
+.brand{font-size:22px;font-weight:850;letter-spacing:1.5px}.brand span{color:var(--accent)}.sub{font-size:12px;color:var(--muted)}
+main{max-width:1180px;margin:auto;padding:20px 16px 50px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:11px 15px;border-radius:11px;font-weight:700;cursor:pointer}
+button.primary{background:var(--accent);color:#062217;border-color:var(--accent)}button:disabled{opacity:.45;cursor:not-allowed}
+.status{margin-left:auto;color:var(--muted);font-size:13px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#68788f;margin-right:7px}.dot.on{background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.tabs{display:flex;gap:8px;margin:20px 0;flex-wrap:wrap}.tab{background:transparent}.tab.active{border-color:var(--accent);color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.card{background:linear-gradient(160deg,var(--panel),#111b2b);border:1px solid var(--line);border-radius:17px;padding:17px;min-width:0}.metric small{color:var(--muted);display:block}.metric strong{display:block;font-size:clamp(25px,4vw,36px);margin:7px 0 0;font-variant-numeric:tabular-nums}.unit{font-size:13px;color:var(--muted);font-weight:500}
+.section{margin-top:16px}.section h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted)}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{min-width:0}
+input{background:#0c1727;border:1px solid var(--line);color:var(--text);padding:10px;border-radius:9px;max-width:100%}
+.video-wrap{background:#05080e;border-radius:14px;overflow:hidden;min-height:180px;display:grid;place-items:center;position:relative}
+video{width:100%;max-height:62vh;background:#05080e}.video-placeholder{padding:35px;text-align:center;color:var(--muted)}
+.overlay{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}.chip{background:#07101bd9;border:1px solid #ffffff24;padding:7px 10px;border-radius:9px;font-weight:800;font-variant-numeric:tabular-nums}
+.road{height:250px;border-radius:14px;overflow:hidden;position:relative;background:linear-gradient(#6ab6df 0 48%,#7eb46b 48% 58%,#344b45 58%);display:flex;align-items:end;justify-content:center}
+.road:before{content:"";position:absolute;bottom:-80px;width:75%;height:230px;background:#303846;clip-path:polygon(35% 0,65% 0,100% 100%,0 100%)}
+.road:after{content:"";position:absolute;bottom:-30px;width:5px;height:230px;background:repeating-linear-gradient(to bottom,#fff 0 22px,transparent 22px 43px);animation:road .6s linear infinite}
+@keyframes road{to{transform:translateY(43px)}}.rider{z-index:1;font-size:48px;margin-bottom:25px;filter:drop-shadow(0 5px 3px #0008)}
+.note{font-size:13px;color:var(--muted);line-height:1.55}.hidden{display:none!important}.bigtime{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums}
+footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
+@media(max-width:720px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.status{width:100%;margin-left:0}header{position:static}.metric strong{font-size:27px}}
+@media(max-width:390px){.grid{grid-template-columns:1fr 1fr}.card{padding:13px}}
+</style>
+</head>
+<body>
+<header><div><div class="brand">MY<span>BIKE</span></div><div class="sub">A tua plataforma de ciclismo indoor</div></div><div class="sub">YPOO X3 BC710 · FTMS</div></header>
+<main>
+  <div class="toolbar">
+    <button class="primary" id="connect">Ligar bicicleta</button>
+    <button id="disconnect" disabled>Desligar</button>
+    <span class="status"><i class="dot" id="dot"></i><span id="status">Desligada</span></span>
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-tab="train">Treino</button><button class="tab" data-tab="video">Vídeo</button><button class="tab" data-tab="game">Jogo</button><button class="tab" data-tab="history">Histórico</button>
+  </div>
+  <section id="train" class="view">
+    <div class="grid">
+      <div class="card metric"><small>Velocidade instantânea</small><strong id="speed">— <span class="unit">km/h</span></strong></div>
+      <div class="card metric"><small>Velocidade média</small><strong id="avgSpeed">— <span class="unit">km/h</span></strong></div>
+      <div class="card metric"><small>Distância</small><strong id="distance">— <span class="unit">km</span></strong></div>
+      <div class="card metric"><small>Cadência</small><strong id="cadence">— <span class="unit">RPM</span></strong></div>
+      <div class="card metric"><small>Potência</small><strong id="power">— <span class="unit">W</span></strong></div>
+      <div class="card metric"><small>Resistência</small><strong id="resistance">—</strong></div>
+      <div class="card metric"><small>Calorias</small><strong id="calories">— <span class="unit">kcal</span></strong></div>
+      <div class="card metric"><small>Frequência cardíaca</small><strong id="heart">— <span class="unit">bpm</span></strong></div>
+      <div class="card metric"><small>Tempo da bicicleta</small><strong id="deviceTime">— <span class="unit">min</span></strong></div>
+    </div>
+    <div class="card section">
+      <h2>Sessão de treino</h2><div class="row"><div class="bigtime" id="sessionTime">00:00</div><span class="muted" id="sessionState">Pronto a começar</span></div>
+      <div class="row" style="margin-top:12px"><button class="primary" id="start">Iniciar sessão</button><button id="pause" disabled>Pausar</button><button id="reset">Terminar / guardar</button><button id="export">Exportar CSV</button></div>
+      <p class="note">Os dados recebidos ficam guardados nesta sessão localmente no navegador. O tempo da sessão é independente do contador interno da bicicleta.</p>
+    </div>
+    <div class="card section">
+      <h2>Treino por intervalos</h2><div class="row">
+        <label class="note">Esforço (seg.) <input id="workSec" type="number" min="10" value="60" style="width:85px"></label>
+        <label class="note">Recuperação (seg.) <input id="restSec" type="number" min="10" value="60" style="width:85px"></label>
+        <label class="note">Repetições <input id="rounds" type="number" min="1" max="30" value="5" style="width:75px"></label><button id="intervalStart">Iniciar intervalos</button>
+      </div><p class="note" id="intervalStatus">A resistência continua a ser ajustada manualmente na bicicleta.</p>
+    </div>
+  </section>
+  <section id="video" class="view hidden">
+    <div class="card"><h2>Pedalar com vídeo</h2><p class="note">Escolhe um vídeo guardado no telemóvel ou computador. Os indicadores ficam sobre o vídeo. O ficheiro é reproduzido localmente e não é enviado para nenhum servidor.</p>
+      <div class="row" style="margin-bottom:12px"><input type="file" id="videoFile" accept="video/*"></div>
+      <div class="video-wrap"><div class="video-placeholder" id="videoPlaceholder">Escolhe um vídeo para começar 🚴</div><video id="videoPlayer" class="hidden" controls playsinline></video>
+        <div class="overlay"><span class="chip">⚡ <b id="vSpeed">—</b> km/h</span><span class="chip">↔ <b id="vDistance">—</b> km</span><span class="chip">RPM <b id="vCadence">—</b></span><span class="chip">W <b id="vPower">—</b></span></div>
+      </div>
+    </div>
+  </section>
+  <section id="game" class="view hidden">
+    <div class="card"><h2>Estrada virtual — protótipo</h2><p class="note">A velocidade recebida faz avançar a animação da estrada. É um primeiro mini-jogo visual; numa fase seguinte podemos criar percursos 3D, adversários e metas.</p>
+      <div class="road"><div class="rider">🚴</div></div>
+      <div class="grid section"><div class="card metric"><small>Velocidade</small><strong id="gSpeed">— <span class="unit">km/h</span></strong></div><div class="card metric"><small>Distância</small><strong id="gDistance">— <span class="unit">km</span></strong></div><div class="card metric"><small>Potência</small><strong id="gPower">— <span class="unit">W</span></strong></div></div>
+    </div>
+  </section>
+  <section id="history" class="view hidden"><div class="card"><h2>Histórico neste dispositivo</h2><p class="note">As sessões concluídas ficam guardadas neste navegador. Podes exportar os dados de cada sessão em CSV para Excel ou outras aplicações.</p><div id="historyList" class="note">Ainda não existem sessões guardadas.</div><button id="clearHistory" style="margin-top:12px">Apagar histórico local</button></div></section>
+  <footer>MyBike é um protótipo independente e não é afiliado à YPOO. Os campos que a bicicleta não transmitir aparecem como indisponíveis. A potência e as calorias dependem dos dados fornecidos pelo equipamento. A resistência é ajustada manualmente nesta versão.</footer>
+</main>
+<script>
+(() => {
+ 'use strict';
+ const $ = id => document.getElementById(id);
+ const UUID = {service:0x1826,bike:0x2AD2};
+ let device=null, bikeChar=null, sessionActive=false, sessionStart=0, elapsedBefore=0, timer=null;
+ let latest={}, samples=[], sessions=[];
+ try{sessions=JSON.parse(localStorage.getItem('mybike_sessions')||'[]');if(!Array.isArray(sessions))sessions=[];}catch{sessions=[];}
+ const fmtTime = s => {s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+ const num = (v,d=1) => Number.isFinite(v)?v.toFixed(d):'—';
+ function setStatus(s,on=false){$('status').textContent=s;$('dot').classList.toggle('on',on);}
+ function put(id,value,unit='',digits=1){$(id).innerHTML=(Number.isFinite(value)?num(value,digits):'—')+(unit?' <span class="unit">'+unit+'</span>':'');}
+ function parseBikeData(data){
+   const b=new DataView(data.buffer,data.byteOffset,data.byteLength);if(b.byteLength<2)return {};
+   let i=0;const flags=b.getUint16(i,true);i+=2;const out={flags};const has=bit=>!!(flags&(1<<bit));
+   if(!has(0)){if(i+2>b.byteLength)return out;out.speed=b.getUint16(i,true)/100;i+=2;}
+   if(has(1)){if(i+2>b.byteLength)return out;out.avgSpeed=b.getUint16(i,true)/100;i+=2;}
+   if(has(2)){if(i+2>b.byteLength)return out;out.cadence=b.getUint16(i,true)/2;i+=2;}
+   if(has(3)){if(i+2>b.byteLength)return out;out.avgCadence=b.getUint16(i,true)/2;i+=2;}
+   if(has(4)){if(i+3>b.byteLength)return out;out.distance=b.getUint8(i)|(b.getUint8(i+1)<<8)|(b.getUint8(i+2)<<16);i+=3;}
+   if(has(5)){if(i+2>b.byteLength)return out;out.resistance=b.getInt16(i,true);i+=2;}
+   if(has(6)){if(i+2>b.byteLength)return out;out.power=b.getInt16(i,true);i+=2;}
+   if(has(7)){if(i+2>b.byteLength)return out;out.avgPower=b.getInt16(i,true);i+=2;}
+   if(has(8)){if(i+5>b.byteLength)return out;out.energy=b.getUint16(i,true);i+=2;out.energyHour=b.getUint16(i,true);i+=2;out.energyMinute=b.getUint8(i);i++;}
+   if(has(9)){if(i+1>b.byteLength)return out;out.heart=b.getUint8(i);i++;}
+   if(has(10)){if(i+1>b.byteLength)return out;out.met=b.getUint8(i)/10;i++;}
+   if(has(11)){if(i+2>b.byteLength)return out;out.elapsed=b.getUint16(i,true);i+=2;}
+   if(has(12)){if(i+2>b.byteLength)return out;out.remaining=b.getUint16(i,true);i+=2;}
+   out.bytes=Array.from(new Uint8Array(data.buffer,data.byteOffset,data.byteLength)).map(x=>x.toString(16).padStart(2,'0')).join(' ');
+   return out;
+ }
+ function updateUI(d){
+   latest={...latest,...d};
+   put('speed',latest.speed,'km/h');put('avgSpeed',latest.avgSpeed,'km/h');put('distance',Number.isFinite(latest.distance)?latest.distance/1000:NaN,'km',2);
+   put('cadence',latest.cadence,'RPM');put('power',latest.power,'W',0);put('resistance',latest.resistance,'',0);
+   put('calories',latest.energy,'kcal',0);put('heart',latest.heart,'bpm',0);put('deviceTime',Number.isFinite(latest.elapsed)?latest.elapsed/60:NaN,'min');
+   put('vSpeed',latest.speed,'',1);put('vDistance',Number.isFinite(latest.distance)?latest.distance/1000:NaN,'',2);put('vCadence',latest.cadence,'',0);put('vPower',latest.power,'',0);
+   put('gSpeed',latest.speed,'km/h');put('gDistance',Number.isFinite(latest.distance)?latest.distance/1000:NaN,'km',2);put('gPower',latest.power,'W',0);
+   if(sessionActive)samples.push({timestamp:new Date().toISOString(),...latest});
+ }
+ async function connect(){
+   if(!navigator.bluetooth){setStatus('Bluetooth não suportado. Usa Chrome/Edge em HTTPS.');return;}
+   try{
+     setStatus('À procura da bicicleta…');
+     device=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'YPOO-X3'}],optionalServices:[UUID.service,0x180A]});
+     device.addEventListener('gattserverdisconnected',onDisconnect);
+     const server=await device.gatt.connect();
+     const service=await server.getPrimaryService(UUID.service);
+     bikeChar=await service.getCharacteristic(UUID.bike);
+     await bikeChar.startNotifications();
+     bikeChar.addEventListener('characteristicvaluechanged',e=>{const d=parseBikeData(e.target.value);updateUI(d);if(sessionActive)$('sessionState').textContent='A receber dados da bicicleta';});
+     $('connect').disabled=true;$('disconnect').disabled=false;setStatus('Ligada: '+(device.name||'YPOO-X3'),true);
+   }catch(e){setStatus('Erro: '+(e.message||e));if(device?.gatt?.connected)device.gatt.disconnect();}
+ }
+ function onDisconnect(){bikeChar=null;device=null;$('connect').disabled=false;$('disconnect').disabled=true;setStatus('Desligada');}
+ function disconnect(){if(device?.gatt?.connected)device.gatt.disconnect();else onDisconnect();}
+ function sessionTick(){const sec=elapsedBefore+(sessionActive?(Date.now()-sessionStart)/1000:0);$('sessionTime').textContent=fmtTime(sec);}
+ function start(){if(sessionActive)return;sessionActive=true;sessionStart=Date.now();$('sessionState').textContent='Sessão em curso';$('start').disabled=true;$('pause').disabled=false;if(!timer)timer=setInterval(sessionTick,500);}
+ function pause(){if(!sessionActive)return;elapsedBefore+=(Date.now()-sessionStart)/1000;sessionActive=false;$('sessionState').textContent='Em pausa';$('start').disabled=false;$('pause').disabled=true;sessionTick();}
+ function reset(){
+   if(sessionActive)pause();
+   if(samples.length){const last=samples[samples.length-1];const s={date:new Date().toLocaleString('pt-PT'),duration:Math.round(elapsedBefore),samples};sessions.unshift(s);try{localStorage.setItem('mybike_sessions',JSON.stringify(sessions));}catch(e){alert('Não foi possível guardar o histórico local: '+e.message);}renderHistory();}
+   elapsedBefore=0;samples=[];$('sessionTime').textContent='00:00';$('sessionState').textContent='Pronto a começar';$('start').disabled=false;$('pause').disabled=true;
+ }
+ function download(blob,name){const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ function exportCSV(){
+   if(!samples.length){alert('Ainda não há dados nesta sessão.');return;}
+   const keys=['timestamp','speed','avgSpeed','distance','cadence','avgCadence','power','avgPower','resistance','energy','heart','elapsed'];
+   const lines=[keys.join(';'),...samples.map(s=>keys.map(k=>s[k]??'').join(';'))];
+   download(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'}),'mybike-treino.csv');
+ }
+ function renderHistory(){
+   const el=$('historyList');el.replaceChildren();
+   if(!sessions.length){el.textContent='Ainda não existem sessões guardadas.';return;}
+   sessions.forEach(s=>{const div=document.createElement('div');div.style.cssText='padding:12px 0;border-bottom:1px solid var(--line)';
+     const last=s.samples?.[s.samples.length-1];const km=Number.isFinite(last?.distance)?(last.distance/1000).toFixed(2)+' km':'distância não enviada';
+     div.textContent=s.date+' · '+fmtTime(s.duration)+' · '+km;el.appendChild(div);
+   });
+ }
+ document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===btn));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('hidden',x.id!==btn.dataset.tab));}));
+ $('connect').addEventListener('click',connect);$('disconnect').addEventListener('click',disconnect);$('start').addEventListener('click',start);$('pause').addEventListener('click',pause);$('reset').addEventListener('click',reset);$('export').addEventListener('click',exportCSV);
+ $('videoFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;$('videoPlayer').src=URL.createObjectURL(f);$('videoPlayer').classList.remove('hidden');$('videoPlaceholder').classList.add('hidden');});
+ $('clearHistory').addEventListener('click',()=>{if(confirm('Apagar todas as sessões guardadas neste navegador?')){sessions=[];localStorage.removeItem('mybike_sessions');renderHistory();}});
+ let intervalTimer=null,remaining=0,phase='work',round=0;
+ $('intervalStart').addEventListener('click',()=>{
+   clearInterval(intervalTimer);const work=Math.max(10,Number($('workSec').value)||60),rest=Math.max(10,Number($('restSec').value)||60),total=Math.max(1,Math.min(30,Number($('rounds').value)||5));
+   round=1;phase='work';remaining=work;$('intervalStatus').textContent='Esforço · ronda '+round+'/'+total+' · '+remaining+'s';start();
+   intervalTimer=setInterval(()=>{remaining--;if(remaining<=0){if(phase==='work'){phase='rest';remaining=rest;}else{round++;if(round>total){clearInterval(intervalTimer);$('intervalStatus').textContent='Treino por intervalos concluído!';return;}phase='work';remaining=work;}}
+     $('intervalStatus').textContent=(phase==='work'?'Esforço':'Recuperação')+' · ronda '+round+'/'+total+' · '+remaining+'s';
+   },1000);
+ });
+ renderHistory();
+ if(!window.isSecureContext)setStatus('Para Bluetooth, abre num endereço HTTPS ou localhost.');
+})();
+</script>
+</body>
+</html>
