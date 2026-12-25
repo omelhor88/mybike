@@ -19,18 +19,26 @@ button.primary{background:var(--accent);color:#062217;border-color:var(--accent)
 .section{margin-top:16px}.section h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted)}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{min-width:0}
 input,select{background:#0c1727;border:1px solid var(--line);color:var(--text);padding:10px;border-radius:9px;max-width:100%}
 .video-wrap{background:#05080e;border-radius:14px;overflow:hidden;min-height:180px;display:grid;place-items:center;position:relative}
-video{width:100%;max-height:62vh;background:#05080e}.video-wrap iframe{position:relative;z-index:1;display:block;width:100%;aspect-ratio:16/9;height:auto;min-height:220px;border:0;background:#05080e}.video-placeholder{padding:35px;text-align:center;color:var(--muted)}
+video{width:100%;max-height:62vh;background:#05080e}.video-wrap #youtubePlayer,.video-wrap #youtubePlayer iframe{position:absolute;z-index:1;inset:0;width:100%;height:100%;min-height:220px;border:0;background:#05080e}.video-placeholder{padding:35px;text-align:center;color:var(--muted)}
 .overlay{position:absolute;z-index:3;left:10px;right:105px;top:10px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}.chip{background:#07101bd9;border:1px solid #ffffff24;padding:7px 10px;border-radius:9px;font-weight:800;font-variant-numeric:tabular-nums}
 .fullscreen-button{position:absolute;z-index:5;right:10px;top:10px;padding:8px 11px;background:#07101be8;border-color:#ffffff55;font-size:12px}
 .video-wrap:fullscreen,.video-wrap:-webkit-full-screen{width:100vw;height:100vh;height:100dvh;min-height:100vh;min-height:100dvh;max-height:100vh;max-height:100dvh;border-radius:0;display:block;overflow:hidden;background:#000}
-.video-wrap:fullscreen iframe,.video-wrap:-webkit-full-screen iframe{position:absolute;inset:0;width:100%;height:100%;min-height:100%;aspect-ratio:auto}
+.video-wrap:fullscreen #youtubePlayer,.video-wrap:fullscreen #youtubePlayer iframe,.video-wrap:-webkit-full-screen #youtubePlayer,.video-wrap:-webkit-full-screen #youtubePlayer iframe{position:absolute;inset:0;width:100%;height:100%;min-height:100%;aspect-ratio:auto}
 .video-wrap:fullscreen video,.video-wrap:-webkit-full-screen video{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain}
 .video-wrap:fullscreen .overlay,.video-wrap:-webkit-full-screen .overlay{top:12px;left:12px;right:115px}
 .video-wrap:fullscreen .fullscreen-button,.video-wrap:-webkit-full-screen .fullscreen-button{top:12px;right:12px}
-.game-stage{position:relative;width:100%;height:min(68vh,640px);min-height:390px;background:#86bfe0;border:1px solid var(--line);border-radius:16px;overflow:hidden}
-#gameCanvas{display:block;width:100%;height:100%}
-.game-hud{position:absolute;z-index:2;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.sync-settings{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#0c1727;margin:12px 0}
+.sync-settings label{display:flex;gap:7px;align-items:center;font-size:13px;color:var(--text)}
+.sync-settings input[type=checkbox]{accent-color:var(--accent)}
+.game-video-stage{position:relative;width:100%;height:min(72vh,720px);min-height:390px;background:#05080e;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#gameYoutubePlayer,#gameYoutubePlayer iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.game-video-placeholder{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:25px;color:#d9e2ef;line-height:1.8;background:radial-gradient(ellipse at 50% 30%,#23415a,#080e18)}
+.game-hud{position:absolute;z-index:3;top:12px;left:12px;right:110px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
 .game-hud .chip{background:#07101bd9;border:1px solid #ffffff35;backdrop-filter:blur(5px);font-size:13px}
+.game-video-stage:fullscreen,.game-video-stage:-webkit-full-screen{width:100vw;height:100vh;height:100dvh;min-height:100vh;min-height:100dvh;border-radius:0}
+.game-video-stage:fullscreen #gameYoutubePlayer,.game-video-stage:-webkit-full-screen #gameYoutubePlayer{position:absolute;inset:0;width:100%;height:100%}
+.game-video-stage:fullscreen .game-hud,.game-video-stage:-webkit-full-screen .game-hud{top:14px;left:14px;right:120px}
+.game-video-stage:fullscreen .fullscreen-button,.game-video-stage:-webkit-full-screen .fullscreen-button{top:14px;right:14px}
 .game-coach{margin-top:12px;padding:13px 15px;border-radius:12px;background:#183047;border:1px solid #37546d;line-height:1.45}
 .game-coach.climb{background:#49351b;border-color:#a97932}
 .game-coach.downhill{background:#173a38;border-color:#2d8276}
@@ -87,12 +95,17 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
         <button id="saveYoutube">Guardar link</button>
       </div>
       <div class="row" id="savedYoutubeList" style="margin-bottom:10px"></div>
+      <div class="row sync-settings">
+        <label><input id="syncVideoSpeed" type="checkbox" checked> Sincronizar velocidade do vídeo com a pedalada</label>
+        <label>1× corresponde a <input id="baseVideoSpeed" type="number" min="5" max="50" value="20" style="width:76px"> km/h</label>
+        <span class="note" id="videoRateStatus">A aguardar vídeo e bicicleta.</span>
+      </div>
       <p class="note" id="videoMessage">Os links guardados ficam neste navegador/dispositivo.</p>
       <div class="row" style="margin-bottom:12px"><label class="note">Ou escolhe um vídeo local: <input type="file" id="videoFile" accept="video/*"></label></div>
       <div class="video-wrap">
         <div class="video-placeholder" id="videoPlaceholder">Cola um link do YouTube ou escolhe um vídeo local para começar 🚴</div>
         <video id="videoPlayer" class="hidden" controls controlsList="nofullscreen" playsinline></video>
-        <iframe id="youtubePlayer" class="hidden" title="Vídeo do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <div id="youtubePlayer" class="hidden" title="Leitor YouTube"></div>
         <button id="fullscreenVideo" class="fullscreen-button" type="button">Ecrã inteiro</button>
         <div class="overlay"><span class="chip">⚡ <b id="vSpeed">—</b> <span id="vSpeedUnit">km/h</span></span><span class="chip">↔ <b id="vDistance">—</b> <span id="vDistanceUnit">km</span></span><span class="chip">RPM <b id="vCadence">—</b></span><span class="chip">W <b id="vPower">—</b></span></div>
       </div>
@@ -100,24 +113,27 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
   </section>
   <section id="game" class="view hidden">
     <div class="card">
-      <h2>Percurso virtual — visão de ciclista</h2>
-      <p class="note">A estrada avança à velocidade a que pedalas. O percurso alterna entre plano, subida de montanha e descida. Quando começa uma subida, o MyBike avisa-te para aumentares manualmente a resistência na bicicleta.</p>
-      <div class="game-stage">
-        <canvas id="gameCanvas" aria-label="Percurso virtual de ciclismo em primeira pessoa"></canvas>
+      <h2>Percurso realista — câmara na primeira pessoa</h2>
+      <p class="note">Escolhe um vídeo POV de ciclismo no separador Vídeo. Aqui usamos esse vídeo como estrada: quando pedalas mais depressa, o vídeo acelera; quando abrandas, fica mais lento. O guiador e a estrada dependem do enquadramento do vídeo escolhido.</p>
+      <div class="game-video-stage" id="gameVideoStage">
+        <div id="gameVideoPlaceholder" class="game-video-placeholder">1. Vai ao separador Vídeo e cola um vídeo POV de ciclismo.<br>2. Volta aqui e carrega em Começar percurso.</div>
+        <div id="gameYoutubePlayer" class="hidden" title="Percurso POV do YouTube"></div>
         <div class="game-hud">
           <span class="chip">⚡ <b id="gSpeed">0.0</b> <span id="gSpeedUnit">km/h</span></span>
           <span class="chip">↔ <b id="gDistance">0.00</b> <span id="gDistanceUnit">km</span></span>
           <span class="chip">⛰️ <b id="gGrade">0%</b></span>
           <span class="chip">🏁 Volta <b id="gLap">1</b></span>
+          <span class="chip">▶ <b id="gVideoRate">1.00×</b></span>
         </div>
+        <button id="fullscreenGame" class="fullscreen-button" type="button">Ecrã inteiro</button>
       </div>
-      <div id="gameCoach" class="game-coach"><strong id="gameCoachTitle">Aquecimento</strong><div id="gameCoachText" class="note">Liga a bicicleta, carrega em começar e pedala para avançar no percurso.</div></div>
+      <div id="gameCoach" class="game-coach"><strong id="gameCoachTitle">Aquecimento</strong><div id="gameCoachText" class="note">Liga a bicicleta, carrega em começar e pedala. O vídeo adapta a velocidade à tua pedalada.</div></div>
       <div class="game-controls">
         <button class="primary" id="startGame">Começar percurso</button>
         <button id="pauseGame" disabled>Pausar</button>
         <button id="resetGame">Recomeçar</button>
       </div>
-      <p class="note" style="margin-top:10px">A paisagem é um cenário 2D desenhado em perspetiva de primeira pessoa. A velocidade vem da bicicleta; a inclinação é uma simulação do percurso. Ajusta a resistência manualmente quando receberes o aviso de subida.</p>
+      <p class="note" style="margin-top:10px">O MyBike usa a velocidade real recebida da bicicleta para controlar a velocidade de reprodução. Define no separador Vídeo a velocidade que corresponde a 1×. As subidas e descidas são sugestões do percurso e não controlam a resistência da BC710.</p>
     </div>
   </section>
   <section id="history" class="view hidden"><div class="card"><h2>Histórico neste dispositivo</h2><p class="note">As sessões concluídas ficam guardadas neste navegador. Podes exportar os dados de cada sessão em CSV para Excel ou outras aplicações.</p><div id="historyList" class="note">Ainda não existem sessões guardadas.</div><button id="clearHistory" style="margin-top:12px">Apagar histórico local</button></div></section>
