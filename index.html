@@ -123,10 +123,11 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
           <label class="note">Usar outro percurso GPX (opcional): <input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label>
           <label class="note">Metadados XML (opcional): <input type="file" id="routeXmlFile" accept=".xml,application/xml,text/xml"></label>
         </div>
-        <p class="note" style="margin-top:8px">O GPX e o XML enviados já estão incluídos no MyBike. Só precisas de selecionar um vídeo no separador Vídeo. Podes carregar outro GPX aqui para substituir temporariamente o percurso predefinido.</p>
+        <p class="note" style="margin-top:8px">O percurso GPX e os metadados XML que enviaste já estão incluídos no MyBike. Só precisas de selecionar um vídeo no separador Vídeo. Podes carregar outro GPX aqui para substituir temporariamente o percurso predefinido.</p>
+        <p class="note">Créditos do percurso: cycling.vangestel.online · licença CC BY-NC-SA 4.0.</p>
       </div>
       <div class="game-video-stage" id="gameVideoStage">
-        <div id="gameVideoPlaceholder" class="game-video-placeholder">1. Vai ao separador Vídeo e escolhe um MP4 local ou YouTube.<br>2. Opcional: carrega também o ficheiro GPX do percurso.<br>3. Volta aqui e carrega em Começar percurso.</div>
+        <div id="gameVideoPlaceholder" class="game-video-placeholder">1. Vai ao separador Vídeo e escolhe um MP4 local ou YouTube.<br>2. O percurso Le petit Menglonnais já está carregado.<br>3. Volta aqui e carrega em Começar percurso.</div>
         <div id="gameYoutubePlayer" class="hidden" title="Percurso POV do YouTube"></div>
         <video id="gameLocalVideo" class="hidden" playsinline preload="metadata"></video>
         <div class="game-hud">
@@ -249,7 +250,8 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
      let low=0,high=points.length-1;
      while(low<high){const mid=(low+high)>>1;if(points[mid].distanceKm<position)low=mid+1;else high=mid;}
      const index=Math.max(0,Math.min(points.length-1,low));
-     const a=points[Math.max(0,index-10)], b=points[Math.min(points.length-1,index+10)];
+     const windowPoints=gpxRoute.sampleSeconds?3:10;
+     const a=points[Math.max(0,index-windowPoints)], b=points[Math.min(points.length-1,index+windowPoints)];
      const horizontalKm=Math.max(0.001,b.distanceKm-a.distanceKm);
      const grade=Number.isFinite(a.ele)&&Number.isFinite(b.ele)?Math.max(-18,Math.min(18,((b.ele-a.ele)/(horizontalKm*1000))*100)):0;
      const kind=grade>2.5?'climb':grade< -2.5?'downhill':'flat';
@@ -670,7 +672,7 @@ async function loadDefaultRoute(){
      if(!response.ok)throw new Error('HTTP '+response.status);
      const data=await response.json();
      if(!Array.isArray(data.points)||data.points.length<2)throw new Error('Perfil GPX sem pontos suficientes.');
-     gpxRoute={name:data.name||'Le petit Menglonnais',points:data.points.map(pair=>({distanceKm:Number(pair[0])/1000,ele:Number(pair[1])/10})),totalDistanceKm:Number(data.distanceM)/1000,totalAscentM:Number(data.ascentM)};
+     gpxRoute={name:data.name||'Le petit Menglonnais',sampleSeconds:Number(data.sampleEverySeconds)||5,points:data.points.map(pair=>({distanceKm:Number(pair[0])/1000,ele:Number(pair[1])/10})),totalDistanceKm:Number(data.distanceM)/1000,totalAscentM:Number(data.ascentM)};
      gpxRouteName='Le petit Menglonnais';
      const xmlResponse=await fetch('routes/menglonnais.xml',{cache:'no-cache'});
      if(xmlResponse.ok)readXmlMetadata(await xmlResponse.text(),'Menglonnais');
