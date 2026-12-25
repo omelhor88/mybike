@@ -37,6 +37,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
   <div class="toolbar">
     <button class="primary" id="connect">Ligar bicicleta</button>
     <button id="disconnect" disabled>Desligar</button>
+    <label class="note">Unidades <select id="units"><option value="km">km/h · km</option><option value="mi">mph · mi</option></select></label>
     <span class="status"><i class="dot" id="dot"></i><span id="status">Desligada</span></span>
   </div>
   <div class="tabs">
@@ -71,7 +72,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
     <div class="card"><h2>Pedalar com vídeo</h2><p class="note">Escolhe um vídeo guardado no telemóvel ou computador. Os indicadores ficam sobre o vídeo. O ficheiro é reproduzido localmente e não é enviado para nenhum servidor.</p>
       <div class="row" style="margin-bottom:12px"><input type="file" id="videoFile" accept="video/*"></div>
       <div class="video-wrap"><div class="video-placeholder" id="videoPlaceholder">Escolhe um vídeo para começar 🚴</div><video id="videoPlayer" class="hidden" controls playsinline></video>
-        <div class="overlay"><span class="chip">⚡ <b id="vSpeed">—</b> km/h</span><span class="chip">↔ <b id="vDistance">—</b> km</span><span class="chip">RPM <b id="vCadence">—</b></span><span class="chip">W <b id="vPower">—</b></span></div>
+        <div class="overlay"><span class="chip">⚡ <b id="vSpeed">—</b> <span id="vSpeedUnit">km/h</span></span><span class="chip">↔ <b id="vDistance">—</b> <span id="vDistanceUnit">km</span></span><span class="chip">RPM <b id="vCadence">—</b></span><span class="chip">W <b id="vPower">—</b></span></div>
       </div>
     </div>
   </section>
@@ -117,11 +118,21 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  }
  function updateUI(d){
    latest={...latest,...d};
-   put('speed',latest.speed,'km/h');put('avgSpeed',latest.avgSpeed,'km/h');put('distance',Number.isFinite(latest.distance)?latest.distance/1000:NaN,'km',2);
+   const miles=$('units').value==='mi';
+   const speedFactor=miles?1/1.609344:1;
+   const distanceFactor=miles?1/1609.344:1/1000;
+   const speedUnit=miles?'mph':'km/h', distanceUnit=miles?'mi':'km';
+   const distance=Number.isFinite(latest.distance)?latest.distance*distanceFactor:NaN;
+   put('speed',Number.isFinite(latest.speed)?latest.speed*speedFactor:NaN,speedUnit);
+   put('avgSpeed',Number.isFinite(latest.avgSpeed)?latest.avgSpeed*speedFactor:NaN,speedUnit);
+   put('distance',distance,distanceUnit,2);
    put('cadence',latest.cadence,'RPM');put('power',latest.power,'W',0);put('resistance',latest.resistance,'',0);
    put('calories',latest.energy,'kcal',0);put('heart',latest.heart,'bpm',0);put('deviceTime',Number.isFinite(latest.elapsed)?latest.elapsed/60:NaN,'min');
-   put('vSpeed',latest.speed,'',1);put('vDistance',Number.isFinite(latest.distance)?latest.distance/1000:NaN,'',2);put('vCadence',latest.cadence,'',0);put('vPower',latest.power,'',0);
-   put('gSpeed',latest.speed,'km/h');put('gDistance',Number.isFinite(latest.distance)?latest.distance/1000:NaN,'km',2);put('gPower',latest.power,'W',0);
+   put('vSpeed',Number.isFinite(latest.speed)?latest.speed*speedFactor:NaN,'',1);
+   put('vDistance',distance,'',2);$('vSpeedUnit').textContent=speedUnit;$('vDistanceUnit').textContent=distanceUnit;
+   put('vCadence',latest.cadence,'',0);put('vPower',latest.power,'',0);
+   put('gSpeed',Number.isFinite(latest.speed)?latest.speed*speedFactor:NaN,speedUnit);
+   put('gDistance',distance,distanceUnit,2);put('gPower',latest.power,'W',0);
    if(sessionActive)samples.push({timestamp:new Date().toISOString(),...latest});
  }
  async function connect(){
@@ -164,6 +175,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    });
  }
  document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===btn));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('hidden',x.id!==btn.dataset.tab));}));
+ $('units').addEventListener('change',()=>updateUI({}));
  $('connect').addEventListener('click',connect);$('disconnect').addEventListener('click',disconnect);$('start').addEventListener('click',start);$('pause').addEventListener('click',pause);$('reset').addEventListener('click',reset);$('export').addEventListener('click',exportCSV);
  $('videoFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;$('videoPlayer').src=URL.createObjectURL(f);$('videoPlayer').classList.remove('hidden');$('videoPlaceholder').classList.add('hidden');});
  $('clearHistory').addEventListener('click',()=>{if(confirm('Apagar todas as sessões guardadas neste navegador?')){sessions=[];localStorage.removeItem('mybike_sessions');renderHistory();}});
