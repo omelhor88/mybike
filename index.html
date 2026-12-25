@@ -148,6 +148,9 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  let averageDistanceKm=0, averageLastAt=null, averageLastSpeed=null;
  let gameStarted=false, gameDistanceKm=0, gameLastFrame=null, gameSegmentKey=null, gameFrameId=null, lastGameUiUpdate=0, lastSpeedReceivedAt=0;
  let latest={}, samples=[], sessions=[], savedYoutubeLinks=[];
+ let youtubeApiReady=false, currentYouTubeId=null, activeVideoSlot='video';
+ const youtubePlayers={video:null,game:null}, youtubePlayerReady={video:false,game:false}, youtubeRates={video:[1],game:[1]}, youtubePendingCue={video:false,game:false}, youtubeLastSetRate={video:null,game:null};
+ let localVideoRate=1;
  try{sessions=JSON.parse(localStorage.getItem('mybike_sessions')||'[]');if(!Array.isArray(sessions))sessions=[];}catch{sessions=[];}
  try{savedYoutubeLinks=JSON.parse(localStorage.getItem('mybike_youtube_links')||'[]');if(!Array.isArray(savedYoutubeLinks))savedYoutubeLinks=[];}catch{savedYoutubeLinks=[];}
  const fmtTime = s => {s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
@@ -252,111 +255,126 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    const segment=getRouteSegment(gameDistanceKm);
    $('gGrade').textContent=(segment.grade>0?'+':'')+segment.grade+'%';
    $('gLap').textContent=String(Math.floor(gameDistanceKm/5)+1);
+   const p=youtubePlayers.game;
+   const rate=p&&youtubePlayerReady.game?safeGetPlaybackRate(p):1;
+   $('gVideoRate').textContent=Number.isFinite(rate)?rate.toFixed(2)+'×':'—';
    updateGameSegment();
  }
- function drawPolygon(ctx,points,fill){
-   ctx.fillStyle=fill;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);
-   for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);
-   ctx.closePath();ctx.fill();
- }
- function drawTree(ctx,x,y,scale,side){
-   const trunkW=Math.max(2,5*scale), trunkH=22*scale, crown=26*scale;
-   ctx.fillStyle='#59452e';ctx.fillRect(x-trunkW/2,y-trunkH,trunkW,trunkH);
-   ctx.fillStyle='#244e39';ctx.beginPath();ctx.moveTo(x,y-trunkH-crown*1.8);ctx.lineTo(x-crown,y-trunkH*0.2);ctx.lineTo(x+crown,y-trunkH*0.2);ctx.closePath();ctx.fill();
-   ctx.fillStyle='#316b48';ctx.beginPath();ctx.moveTo(x,y-trunkH-crown*1.25);ctx.lineTo(x-crown*0.78,y-trunkH*0.05);ctx.lineTo(x+crown*0.78,y-trunkH*0.05);ctx.closePath();ctx.fill();
- }
- function drawGameScene(now=0){
-   const canvas=$('gameCanvas');if(!canvas)return;
-   const rect=canvas.getBoundingClientRect();const w=rect.width,h=rect.height;if(w<2||h<2)return;
-   const dpr=Math.min(window.devicePixelRatio||1,2);
-   const targetW=Math.round(w*dpr),targetH=Math.round(h*dpr);
-   if(canvas.width!==targetW||canvas.height!==targetH){canvas.width=targetW;canvas.height=targetH;}
-   const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
-   const segment=getRouteSegment(gameDistanceKm);
+ function getDesiredVideoRate(){
+   const base=Math.min(50,Math.max(5,Number($('baseVideoSpeed').value)||20));
    const speed=getCurrentSpeedKmh();
-   const bob=speed>1?Math.sin(now/115)*Math.min(speed/20,1)*2.2:0;
-   const horizon=h*(0.39+Math.max(0,segment.grade)*0.004);
-   const curve=Math.sin(gameDistanceKm*1.2)*w*0.055;
-   const vanX=w/2+curve;
-   // Sky and distant mountain range.
-   const sky=ctx.createLinearGradient(0,0,0,horizon+45);sky.addColorStop(0,'#65b6e5');sky.addColorStop(1,'#d7e9e9');
-   ctx.fillStyle=sky;ctx.fillRect(0,0,w,horizon+55);
-   ctx.fillStyle='#fff0bd';ctx.beginPath();ctx.arc(w*0.79,h*0.16,Math.min(w,h)*0.045,0,Math.PI*2);ctx.fill();
-   drawPolygon(ctx,[[0,horizon+20],[w*.10,horizon-42],[w*.21,horizon+3],[w*.37,horizon-78],[w*.51,horizon-4],[w*.68,horizon-58],[w*.82,horizon+8],[w,horizon-30],[w,h],[0,h]],'#819e9c');
-   drawPolygon(ctx,[[0,horizon+34],[w*.17,horizon-6],[w*.30,horizon+27],[w*.49,horizon-38],[w*.65,horizon+24],[w*.84,horizon-15],[w,horizon+30],[w,h],[0,h]],'#557e68');
-   ctx.fillStyle='#54804d';ctx.fillRect(0,horizon+25,w,h-horizon);
-   // Road perspective, with a slight curve.
-   const topY=horizon+18, leftTop=vanX-w*.025, rightTop=vanX+w*.025;
-   const road=ctx.createLinearGradient(0,topY,0,h);road.addColorStop(0,'#666d70');road.addColorStop(1,'#30363c');
-   drawPolygon(ctx,[[leftTop,topY],[rightTop,topY],[w*.99,h],[w*.01,h]],road);
-   ctx.strokeStyle='#e2e4df';ctx.lineWidth=2;
-   ctx.beginPath();ctx.moveTo(leftTop,topY);ctx.lineTo(w*.01,h);ctx.moveTo(rightTop,topY);ctx.lineTo(w*.99,h);ctx.stroke();
-   // Roadside trees approach the rider as virtual distance increases.
-   const travelled=gameDistanceKm*1000,spacing=38,loop=spacing*9,offset=travelled%spacing;
-   for(const side of [-1,1]){
-     for(let n=0;n<9;n++){
-       const ahead=(n*spacing-offset+loop)%loop;
-       const z=1-ahead/loop;
-       if(z<0.035||z>0.985)continue;
-       const depth=Math.pow(z,1.55),roadHalf=w*(.025+depth*.48);
-       const x=vanX+side*(roadHalf+w*(.035+depth*.06));
-       const y=topY+(h-topY)*depth;
-       const scale=.16+depth*1.35;
-       drawTree(ctx,x,y,scale,side);
-     }
+   return Math.min(2,Math.max(.25,speed/base));
+ }
+ function nearestPlaybackRate(desired,rates){
+   const valid=(Array.isArray(rates)?rates:[1]).filter(x=>Number.isFinite(x)&&x>0);
+   if(!valid.length)return 1;
+   return valid.reduce((best,value)=>Math.abs(value-desired)<Math.abs(best-desired)?value:best,valid[0]);
+ }
+ function safeGetPlaybackRate(player){
+   try{return player.getPlaybackRate();}catch{return NaN;}
+ }
+ function updateVideoRateStatus(text){
+   if($('videoRateStatus'))$('videoRateStatus').textContent=text;
+ }
+ function applyVideoSpeedSync(slot=activeVideoSlot){
+   const enabled=$('syncVideoSpeed')?.checked!==false;
+   const desired=getDesiredVideoRate();
+   if(slot==='video' && !$('videoPlayer').classList.contains('hidden') && $('videoPlayer').src){
+     const video=$('videoPlayer');
+     if(enabled){
+       try{video.playbackRate=desired;localVideoRate=video.playbackRate;}catch{}
+     }else{video.playbackRate=1;localVideoRate=1;}
+     $('vRate').textContent=localVideoRate.toFixed(2)+'×';
+     updateVideoRateStatus(enabled?'Vídeo local sincronizado: '+localVideoRate.toFixed(2)+'×':'Sincronização desligada.');
+     return;
    }
-   // Dashed centre markings flow towards the rider at the live cycling speed.
-   const dashSpacing=30,dashLoop=dashSpacing*10,dashOffset=travelled%dashSpacing;
-   for(let n=0;n<10;n++){
-     const ahead=(n*dashSpacing-dashOffset+dashLoop)%dashLoop;
-     const z=1-ahead/dashLoop;
-     if(z<0.025||z>0.96)continue;
-     const depth=Math.pow(z,1.75),y=topY+(h-topY)*depth;
-     const dashW=1.2+depth*5.5,dashH=3+depth*34;
-     const x=vanX+(w*.01*depth);
-     ctx.fillStyle='#f2f0d7';ctx.fillRect(x-dashW/2,y-dashH/2,dashW,dashH);
+   const player=youtubePlayers[slot];
+   if(!player||!youtubePlayerReady[slot])return;
+   let rates=[1];
+   try{rates=player.getAvailablePlaybackRates()||[1];}catch{}
+   youtubeRates[slot]=rates;
+   const actual=safeGetPlaybackRate(player);
+   if(!enabled){
+     if(Number.isFinite(actual)&&Math.abs(actual-1)>.01)player.setPlaybackRate(1);
+     updateVideoRateStatus('Sincronização desligada; velocidade do YouTube em 1×.');
+     $('vRate').textContent='1.00×';$('gVideoRate').textContent='1.00×';
+     return;
    }
-   // First-person cockpit: handlebar, brake hoods and the rider's gloved hands.
-   const baseY=h*.91+bob;
-   ctx.fillStyle='#182a3a';ctx.beginPath();ctx.moveTo(w*.27,baseY);ctx.quadraticCurveTo(w*.18,h*.90,w*.105,h*.955);ctx.lineTo(w*.17,h);ctx.lineTo(w*.83,h);ctx.lineTo(w*.895,h*.955);ctx.quadraticCurveTo(w*.82,h*.90,w*.73,baseY);ctx.closePath();ctx.fill();
-   ctx.strokeStyle='#111820';ctx.lineWidth=Math.max(9,w*.018);ctx.lineCap='round';ctx.beginPath();
-   ctx.moveTo(w*.12,h*.935);ctx.quadraticCurveTo(w*.20,h*.855,w*.34,h*.895);ctx.lineTo(w*.43,h*.93);ctx.lineTo(w*.57,h*.93);ctx.lineTo(w*.66,h*.895);ctx.quadraticCurveTo(w*.80,h*.855,w*.88,h*.935);ctx.stroke();
-   ctx.strokeStyle='#77828a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(w*.16,h*.932);ctx.quadraticCurveTo(w*.23,h*.875,w*.34,h*.913);ctx.moveTo(w*.84,h*.932);ctx.quadraticCurveTo(w*.77,h*.875,w*.66,h*.913);ctx.stroke();
-   ctx.fillStyle='#101923';ctx.beginPath();ctx.roundRect(w*.425,h*.91,w*.15,h*.09,9);ctx.fill();
-   ctx.fillStyle='#36d399';ctx.beginPath();ctx.roundRect(w*.465,h*.928,w*.07,h*.025,5);ctx.fill();
-   // Small motion cue when there is no live cadence/speed yet.
-   if(!gameStarted||speed<0.5){
-     ctx.fillStyle='#081523bb';ctx.beginPath();ctx.roundRect(w*.5-130,h*.55-22,260,44,12);ctx.fill();
-     ctx.fillStyle='#fff';ctx.font='600 14px system-ui';ctx.textAlign='center';ctx.fillText(gameStarted?'Pedala para avançar':'Carrega em “Começar percurso”',w/2,h*.55+5);
+   if(!rates.some(rate=>Math.abs(rate-1)>.001)){
+     updateVideoRateStatus('Este vídeo só disponibiliza 1×; não permite variar a velocidade.');
+     $('vRate').textContent='1.00×';$('gVideoRate').textContent='1.00×';
+     return;
    }
+   const selected=nearestPlaybackRate(desired,rates);
+   if(youtubeLastSetRate[slot]===null || Math.abs(youtubeLastSetRate[slot]-selected)>.001 || !Number.isFinite(actual) || Math.abs(actual-selected)>.01){
+     try{player.setPlaybackRate(selected);youtubeLastSetRate[slot]=selected;}catch{}
+   }
+   updateVideoRateStatus('Velocidade pretendida: '+desired.toFixed(2)+'× · velocidade disponível mais próxima: '+selected.toFixed(2)+'×.');
  }
  function gameLoop(now){
    if(gameLastFrame===null)gameLastFrame=now;
-   const dt=Math.min(.05,Math.max(0,(now-gameLastFrame)/1000));gameLastFrame=now;
+   const dt=Math.min(.1,Math.max(0,(now-gameLastFrame)/1000));gameLastFrame=now;
    const speed=getCurrentSpeedKmh();
    if(gameStarted&&speed>0)gameDistanceKm+=(speed*dt)/3600;
-   if(now-lastGameUiUpdate>300){renderGameHud();lastGameUiUpdate=now;}
-   drawGameScene(now);
-   gameFrameId=requestAnimationFrame(gameLoop);
+   if(now-lastGameUiUpdate>300){
+     renderGameHud();
+     if(gameStarted)applyVideoSpeedSync('game');
+     lastGameUiUpdate=now;
+   }
+   if(gameStarted)gameFrameId=requestAnimationFrame(gameLoop);
+   else gameFrameId=null;
  }
  function startGame(){
-   gameStarted=true;gameLastFrame=null;
+   if(!currentYouTubeId){
+     $('gameCoachTitle').textContent='Escolhe primeiro um vídeo POV';
+     $('gameCoachText').textContent='Vai ao separador Vídeo, cola um vídeo de estrada visto da bicicleta e carrega em Reproduzir YouTube. Depois regressa aqui.';
+     return;
+   }
+   gameStarted=true;gameLastFrame=null;activeVideoSlot='game';
    $('startGame').disabled=true;$('pauseGame').disabled=false;
    updateGameSegment(true);renderGameHud();
+   ensureYoutubePlayer('game');
+   const player=youtubePlayers.game;
+   if(player&&youtubePlayerReady.game){
+     player.playVideo();
+     applyVideoSpeedSync('game');
+   }else{
+     youtubePendingCue.game=true;
+     $('gameCoachText').textContent='O leitor está a carregar. Aguarda alguns segundos e, se necessário, carrega no botão de reprodução do vídeo.';
+   }
    if(gameFrameId===null)gameFrameId=requestAnimationFrame(gameLoop);
  }
  function pauseGame(){
    gameStarted=false;gameLastFrame=null;
    $('startGame').disabled=false;$('pauseGame').disabled=true;
-   renderGameHud();drawGameScene(performance.now());
+   const player=youtubePlayers.game;
+   if(player&&youtubePlayerReady.game)player.pauseVideo();
+   renderGameHud();
  }
  function resetGame(){
    gameStarted=false;gameDistanceKm=0;gameLastFrame=null;gameSegmentKey=null;
    $('startGame').disabled=false;$('pauseGame').disabled=true;
-   updateGameSegment(true);renderGameHud();drawGameScene(performance.now());
+   const player=youtubePlayers.game;
+   if(player&&youtubePlayerReady.game){player.seekTo(0,true);player.pauseVideo();}
+   updateGameSegment(true);renderGameHud();
+   if(gameFrameId!==null){cancelAnimationFrame(gameFrameId);gameFrameId=null;}
  }
  function showGame(){
-   requestAnimationFrame(()=>{drawGameScene(performance.now());renderGameHud();});
+   activeVideoSlot='game';
+   if(youtubePlayers.video&&youtubePlayerReady.video)youtubePlayers.video.pauseVideo();
+   if(currentYouTubeId){
+     $('gameVideoPlaceholder').classList.add('hidden');
+     $('gameYoutubePlayer').classList.remove('hidden');
+     ensureYoutubePlayer('game');
+     const p=youtubePlayers.game;
+     if(p&&youtubePlayerReady.game){
+       try{p.cueVideoById(currentYouTubeId);}catch{}
+     }else youtubePendingCue.game=true;
+   }else{
+     $('gameVideoPlaceholder').classList.remove('hidden');
+     $('gameYoutubePlayer').classList.add('hidden');
+   }
+   renderGameHud();
  }
  async function connect(){
    if(!navigator.bluetooth){setStatus('Bluetooth não suportado. Usa Chrome/Edge em HTTPS.');return;}
