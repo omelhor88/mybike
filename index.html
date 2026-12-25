@@ -107,7 +107,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
         <video id="videoPlayer" class="hidden" controls controlsList="nofullscreen" playsinline></video>
         <div id="youtubePlayer" class="hidden" title="Leitor YouTube"></div>
         <button id="fullscreenVideo" class="fullscreen-button" type="button">Ecrã inteiro</button>
-        <div class="overlay"><span class="chip">⚡ <b id="vSpeed">—</b> <span id="vSpeedUnit">km/h</span></span><span class="chip">↔ <b id="vDistance">—</b> <span id="vDistanceUnit">km</span></span><span class="chip">RPM <b id="vCadence">—</b></span><span class="chip">W <b id="vPower">—</b></span></div>
+        <div class="overlay"><span class="chip">⚡ <b id="vSpeed">—</b> <span id="vSpeedUnit">km/h</span></span><span class="chip">↔ <b id="vDistance">—</b> <span id="vDistanceUnit">km</span></span><span class="chip">RPM <b id="vCadence">—</b></span><span class="chip">W <b id="vPower">—</b></span><span class="chip">▶ <b id="vRate">1.00×</b></span></div>
       </div>
     </div>
   </section>
@@ -215,6 +215,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    put('vCadence',latest.cadence,'',0);put('vPower',latest.power,'',0);
    renderCalculatedAverage();
    renderGameHud();
+   applyVideoSpeedSync(activeVideoSlot);
    if(sessionActive)samples.push({timestamp:new Date().toISOString(),...latest,calculatedAvgSpeed:latest.calculatedAvgSpeed});
  }
  const routeSegments=[
@@ -428,13 +429,22 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
      div.textContent=s.date+' · '+fmtTime(s.duration)+' · '+km;el.appendChild(div);
    });
  }
- document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===btn));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('hidden',x.id!==btn.dataset.tab));if(btn.dataset.tab==='game')showGame();}));
+ document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{
+   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===btn));
+   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('hidden',x.id!==btn.dataset.tab));
+   if(btn.dataset.tab==='game')showGame();
+   else if(btn.dataset.tab==='video'){
+     activeVideoSlot='video';
+     if(youtubePlayers.game&&youtubePlayerReady.game)youtubePlayers.game.pauseVideo();
+     applyVideoSpeedSync('video');
+   }else{
+     if(youtubePlayers.game&&youtubePlayerReady.game)youtubePlayers.game.pauseVideo();
+   }
+ }));
  $('units').addEventListener('change',()=>{updateUI({});renderGameHud();});
  $('startGame').addEventListener('click',startGame);
  $('pauseGame').addEventListener('click',pauseGame);
  $('resetGame').addEventListener('click',resetGame);
- if('ResizeObserver' in window){new ResizeObserver(()=>{if(!$('game').classList.contains('hidden'))showGame();}).observe($('gameCanvas').parentElement);}
- window.addEventListener('resize',()=>{if(!$('game').classList.contains('hidden'))showGame();});
  $('connect').addEventListener('click',connect);$('disconnect').addEventListener('click',disconnect);$('start').addEventListener('click',start);$('pause').addEventListener('click',pause);$('reset').addEventListener('click',reset);$('export').addEventListener('click',exportCSV);
  function extractYouTubeId(raw){
    try{
@@ -462,17 +472,101 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
      else $('videoMessage').textContent='Este navegador não permite ecrã inteiro para o painel completo.';
    }catch(e){$('videoMessage').textContent='Não foi possível abrir o ecrã inteiro: '+(e.message||e);}
  }
+ async function toggleGameFullscreen(){
+   const stage=$('gameVideoStage');
+   try{
+     if(document.fullscreenElement||document.webkitFullscreenElement){
+       if(document.exitFullscreen)await document.exitFullscreen();
+       else if(document.webkitExitFullscreen)document.webkitExitFullscreen();
+       return;
+     }
+     if(stage.requestFullscreen)await stage.requestFullscreen();
+     else if(stage.webkitRequestFullscreen)stage.webkitRequestFullscreen();
+   }catch(e){$('gameCoachText').textContent='Não foi possível abrir o ecrã inteiro: '+(e.message||e);}
+ }
  function updateFullscreenButton(){
    const active=!!(document.fullscreenElement || document.webkitFullscreenElement);
    $('fullscreenVideo').textContent=active?'Sair do ecrã inteiro':'Ecrã inteiro';
+   $('fullscreenGame').textContent=active?'Sair do ecrã inteiro':'Ecrã inteiro';
+ }
+ function loadYouTubeApi(){
+   if(window.YT&&window.YT.Player){youtubeApiReady=true;return;}
+   if(document.getElementById('youtubeIframeApi'))return;
+   window.onYouTubeIframeAPIReady=()=>{
+     youtubeApiReady=true;
+     if(currentYouTubeId && !$('video').classList.contains('hidden'))ensureYoutubePlayer('video');
+     if(currentYouTubeId && !$('game').classList.contains('hidden'))ensureYoutubePlayer('game');
+   };
+   const script=document.createElement('script');
+   script.id='youtubeIframeApi';script.src='https://www.youtube.com/iframe_api';script.async=true;
+   script.onerror=()=>{$('videoMessage').textContent='Não foi possível carregar a API do YouTube. Verifica a ligação à Internet.';};
+   document.head.appendChild(script);
+ }
+ function ensureYoutubePlayer(slot){
+   if(!youtubeApiReady||!window.YT||!window.YT.Player)return null;
+   if(youtubePlayers[slot])return youtubePlayers[slot];
+   const elementId=slot==='video'?'youtubePlayer':'gameYoutubePlayer';
+   youtubePlayers[slot]=new YT.Player(elementId,{
+     width:'100%',height:'100%',
+     playerVars:{playsinline:1,controls:1,rel:0,modestbranding:1,enablejsapi:1,origin:window.location.origin},
+     events:{
+       onReady:event=>{
+         youtubePlayers[slot]=event.target;youtubePlayerReady[slot]=true;
+         const iframe=event.target.getIframe();
+         iframe.setAttribute('allowfullscreen','');
+         iframe.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; web-share');
+         if(currentYouTubeId){
+           try{event.target.cueVideoById(currentYouTubeId);}catch{}
+         }
+         if(slot==='game'&&gameStarted){
+           try{event.target.playVideo();}catch{}
+         }
+         try{youtubeRates[slot]=event.target.getAvailablePlaybackRates()||[1];}catch{youtubeRates[slot]=[1];}
+         applyVideoSpeedSync(slot);
+         if(slot==='video')$('videoMessage').textContent='Vídeo carregado. Carrega em Play. A sincronização adapta a velocidade às opções permitidas pelo vídeo.';
+       },
+       onStateChange:event=>{
+         if(event.data===YT.PlayerState.PLAYING){
+           activeVideoSlot=slot;
+           try{youtubeRates[slot]=event.target.getAvailablePlaybackRates()||[1];}catch{}
+           applyVideoSpeedSync(slot);
+         }
+         if(event.data===YT.PlayerState.PAUSED && slot==='game' && gameStarted){
+           gameStarted=false;gameLastFrame=null;$('startGame').disabled=false;$('pauseGame').disabled=true;
+           if(gameFrameId!==null){cancelAnimationFrame(gameFrameId);gameFrameId=null;}
+         }
+       },
+       onPlaybackRateChange:event=>{
+         youtubeLastSetRate[slot]=event.data;
+         $('vRate').textContent=event.data.toFixed(2)+'×';
+         $('gVideoRate').textContent=event.data.toFixed(2)+'×';
+         updateVideoRateStatus('Velocidade de reprodução aplicada: '+event.data.toFixed(2)+'×.');
+       },
+       onError:event=>{
+         const msg=(event.data===101||event.data===150)?'Este vídeo não permite reprodução incorporada pelo proprietário. Escolhe outro vídeo POV.':
+           event.data===153?'O YouTube não recebeu a identificação da página. Atualiza o site e tenta novamente.':
+           'O YouTube não conseguiu reproduzir este vídeo (erro '+event.data+').';
+         if(slot==='video')$('videoMessage').textContent=msg;
+         else{$('gameCoachTitle').textContent='Vídeo indisponível';$('gameCoachText').textContent=msg;}
+       }
+     }
+   });
+   return youtubePlayers[slot];
  }
  function loadYouTube(){
-   const raw=$('youtubeUrl').value.trim(), id=extractYouTubeId(raw);
+   const raw=$('youtubeUrl').value.trim(),id=extractYouTubeId(raw);
    if(!id){$('videoMessage').textContent='Link inválido. Cola um link normal do YouTube, youtu.be, Shorts ou Live.';return;}
+   currentYouTubeId=id;activeVideoSlot='video';
+   if(youtubePlayers.game&&youtubePlayerReady.game)youtubePlayers.game.pauseVideo();
    $('videoPlayer').pause();$('videoPlayer').removeAttribute('src');$('videoPlayer').classList.add('hidden');
    $('videoPlaceholder').classList.add('hidden');$('youtubePlayer').classList.remove('hidden');
-   $('youtubePlayer').src='https://www.youtube-nocookie.com/embed/'+id+'?rel=0&playsinline=1';
-   $('videoMessage').textContent='Vídeo carregado. Os indicadores MyBike ficam sobrepostos. Se o proprietário bloquear a incorporação, abre o vídeo diretamente no YouTube.';
+   loadYouTubeApi();
+   if(youtubeApiReady){
+     const player=ensureYoutubePlayer('video');
+     if(player&&youtubePlayerReady.video){player.cueVideoById(id);youtubeLastSetRate.video=null;}
+   }
+   $('videoMessage').textContent='Vídeo preparado. Carrega em Play no leitor. Se o vídeo permitir velocidades variáveis, o MyBike acompanha a tua pedalada.';
+   if(!$('game').classList.contains('hidden'))showGame();
  }
  function renderSavedYoutube(){
    const list=$('savedYoutubeList');list.replaceChildren();
@@ -486,6 +580,9 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    });
  }
  $('fullscreenVideo').addEventListener('click',toggleVideoFullscreen);
+ $('fullscreenGame').addEventListener('click',toggleGameFullscreen);
+ $('syncVideoSpeed').addEventListener('change',()=>applyVideoSpeedSync(activeVideoSlot));
+ $('baseVideoSpeed').addEventListener('change',()=>applyVideoSpeedSync(activeVideoSlot));
  document.addEventListener('fullscreenchange',updateFullscreenButton);
  document.addEventListener('webkitfullscreenchange',updateFullscreenButton);
  $('loadYoutube').addEventListener('click',loadYouTube);
@@ -498,9 +595,13 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  });
  $('videoFile').addEventListener('change',e=>{
    const f=e.target.files[0];if(!f)return;
-   $('youtubePlayer').src='';$('youtubePlayer').classList.add('hidden');
+   activeVideoSlot='video';currentYouTubeId=null;
+   if(youtubePlayers.video&&youtubePlayerReady.video)youtubePlayers.video.pauseVideo();
+   if(youtubePlayers.game&&youtubePlayerReady.game)youtubePlayers.game.pauseVideo();
+   $('youtubePlayer').classList.add('hidden');
    $('videoPlaceholder').classList.add('hidden');$('videoPlayer').src=URL.createObjectURL(f);$('videoPlayer').classList.remove('hidden');
-   $('videoMessage').textContent='A reproduzir vídeo local.';
+   $('videoMessage').textContent='A reproduzir vídeo local. A velocidade também pode acompanhar a pedalada.';
+   applyVideoSpeedSync('video');
  });
  renderSavedYoutube();
  $('clearHistory').addEventListener('click',()=>{if(confirm('Apagar todas as sessões guardadas neste navegador?')){sessions=[];localStorage.removeItem('mybike_sessions');renderHistory();}});
@@ -514,6 +615,8 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  });
  renderHistory();
  updateGameSegment(true);
+ loadYouTubeApi();
+ setInterval(()=>{applyVideoSpeedSync(activeVideoSlot);},1000);
  if(!window.isSecureContext)setStatus('Para Bluetooth, abre num endereço HTTPS ou localhost.');
 })();
 </script>
