@@ -130,7 +130,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  const UUID = {service:0x1826,bike:0x2AD2};
  let device=null, bikeChar=null, sessionActive=false, sessionStart=0, elapsedBefore=0, timer=null, averageTimer=null;
  let averageDistanceKm=0, averageLastAt=null, averageLastSpeed=null;
- let gameStarted=false, gameDistanceKm=0, gameLastFrame=null, gameSegmentKey=null, gameFrameId=null, lastGameUiUpdate=0;
+ let gameStarted=false, gameDistanceKm=0, gameLastFrame=null, gameSegmentKey=null, gameFrameId=null, lastGameUiUpdate=0, lastSpeedReceivedAt=0;
  let latest={}, samples=[], sessions=[], savedYoutubeLinks=[];
  try{sessions=JSON.parse(localStorage.getItem('mybike_sessions')||'[]');if(!Array.isArray(sessions))sessions=[];}catch{sessions=[];}
  try{savedYoutubeLinks=JSON.parse(localStorage.getItem('mybike_youtube_links')||'[]');if(!Array.isArray(savedYoutubeLinks))savedYoutubeLinks=[];}catch{savedYoutubeLinks=[];}
@@ -179,6 +179,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  function updateUI(d){
    latest={...latest,...d};
    if(Object.prototype.hasOwnProperty.call(d,'speed') && Number.isFinite(d.speed)){
+     lastSpeedReceivedAt=Date.now();
      addAverageDistanceSample(d.speed);
    }
    const miles=$('units').value==='mi';
@@ -197,6 +198,150 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    renderGameHud();
    if(sessionActive)samples.push({timestamp:new Date().toISOString(),...latest,calculatedAvgSpeed:latest.calculatedAvgSpeed});
  }
+ const routeSegments=[
+   {end:0.35,key:'warmup',name:'Aquecimento',grade:0,kind:'flat',advice:'Começa num ritmo confortável. A estrada está plana; deixa as pernas aquecer.'},
+   {end:1.10,key:'climb1',name:'Subida da serra',grade:4,kind:'climb',advice:'A montanha começa aqui! Aumenta gradualmente a resistência no botão da bicicleta e mantém uma cadência confortável.'},
+   {end:1.45,key:'climb2',name:'Parede da montanha',grade:7,kind:'climb',advice:'Subida mais inclinada! Se estiver confortável, aumenta mais um pouco a resistência e mantém o controlo da respiração.'},
+   {end:1.95,key:'down1',name:'Descida panorâmica',grade:-4,kind:'downhill',advice:'Descida à vista. Podes aliviar um pouco a resistência manual e recuperar as pernas.'},
+   {end:2.85,key:'valley',name:'Estrada do vale',grade:0,kind:'flat',advice:'Voltamos ao plano. Recupera e prepara-te para a próxima subida.'},
+   {end:3.65,key:'climb3',name:'Subida entre pinheiros',grade:5,kind:'climb',advice:'Outra subida está a começar. Ajusta manualmente a resistência e tenta manter um ritmo constante.'},
+   {end:4.10,key:'down2',name:'Descida da floresta',grade:-3,kind:'downhill',advice:'Descida! Aproveita para recuperar antes do troço final.'},
+   {end:5.00,key:'finish',name:'Estrada aberta',grade:0,kind:'flat',advice:'Último troço plano desta volta. Mantém o ritmo até completares os 5 km.'}
+ ];
+ function getRouteSegment(distanceKm){
+   const position=distanceKm%5;
+   return routeSegments.find(segment=>position<segment.end)||routeSegments[routeSegments.length-1];
+ }
+ function getCurrentSpeedKmh(){
+   if(Date.now()-lastSpeedReceivedAt>2500 || !Number.isFinite(latest.speed))return 0;
+   return Math.max(0,latest.speed);
+ }
+ function updateGameSegment(force=false){
+   const segment=getRouteSegment(gameDistanceKm);
+   if(!force && gameSegmentKey===segment.key)return;
+   gameSegmentKey=segment.key;
+   $('gameCoachTitle').textContent=segment.kind==='climb'?'⛰️ '+segment.name:segment.kind==='downhill'?'⬇️ '+segment.name:segment.name;
+   $('gameCoachText').textContent=segment.advice;
+   $('gameCoach').className='game-coach'+(segment.kind==='climb'?' climb':segment.kind==='downhill'?' downhill':'');
+ }
+ function renderGameHud(){
+   if(!$('gSpeed'))return;
+   const miles=$('units').value==='mi';
+   const factor=miles?1/1.609344:1;
+   const distanceFactor=miles?1/1.609344:1;
+   put('gSpeed',getCurrentSpeedKmh()*factor,miles?'mph':'km/h');
+   put('gDistance',gameDistanceKm*distanceFactor,miles?'mi':'km',2);
+   $('gSpeedUnit').textContent=miles?'mph':'km/h';
+   $('gDistanceUnit').textContent=miles?'mi':'km';
+   const segment=getRouteSegment(gameDistanceKm);
+   $('gGrade').textContent=(segment.grade>0?'+':'')+segment.grade+'%';
+   $('gLap').textContent=String(Math.floor(gameDistanceKm/5)+1);
+   updateGameSegment();
+ }
+ function drawPolygon(ctx,points,fill){
+   ctx.fillStyle=fill;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);
+   for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);
+   ctx.closePath();ctx.fill();
+ }
+ function drawTree(ctx,x,y,scale,side){
+   const trunkW=Math.max(2,5*scale), trunkH=22*scale, crown=26*scale;
+   ctx.fillStyle='#59452e';ctx.fillRect(x-trunkW/2,y-trunkH,trunkW,trunkH);
+   ctx.fillStyle='#244e39';ctx.beginPath();ctx.moveTo(x,y-trunkH-crown*1.8);ctx.lineTo(x-crown,y-trunkH*0.2);ctx.lineTo(x+crown,y-trunkH*0.2);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#316b48';ctx.beginPath();ctx.moveTo(x,y-trunkH-crown*1.25);ctx.lineTo(x-crown*0.78,y-trunkH*0.05);ctx.lineTo(x+crown*0.78,y-trunkH*0.05);ctx.closePath();ctx.fill();
+ }
+ function drawGameScene(now=0){
+   const canvas=$('gameCanvas');if(!canvas)return;
+   const rect=canvas.getBoundingClientRect();const w=rect.width,h=rect.height;if(w<2||h<2)return;
+   const dpr=Math.min(window.devicePixelRatio||1,2);
+   const targetW=Math.round(w*dpr),targetH=Math.round(h*dpr);
+   if(canvas.width!==targetW||canvas.height!==targetH){canvas.width=targetW;canvas.height=targetH;}
+   const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+   const segment=getRouteSegment(gameDistanceKm);
+   const speed=getCurrentSpeedKmh();
+   const bob=speed>1?Math.sin(now/115)*Math.min(speed/20,1)*2.2:0;
+   const horizon=h*(0.39+Math.max(0,segment.grade)*0.004);
+   const curve=Math.sin(gameDistanceKm*1.2)*w*0.055;
+   const vanX=w/2+curve;
+   // Sky and distant mountain range.
+   const sky=ctx.createLinearGradient(0,0,0,horizon+45);sky.addColorStop(0,'#65b6e5');sky.addColorStop(1,'#d7e9e9');
+   ctx.fillStyle=sky;ctx.fillRect(0,0,w,horizon+55);
+   ctx.fillStyle='#fff0bd';ctx.beginPath();ctx.arc(w*0.79,h*0.16,Math.min(w,h)*0.045,0,Math.PI*2);ctx.fill();
+   drawPolygon(ctx,[[0,horizon+20],[w*.10,horizon-42],[w*.21,horizon+3],[w*.37,horizon-78],[w*.51,horizon-4],[w*.68,horizon-58],[w*.82,horizon+8],[w,horizon-30],[w,h],[0,h]],'#819e9c');
+   drawPolygon(ctx,[[0,horizon+34],[w*.17,horizon-6],[w*.30,horizon+27],[w*.49,horizon-38],[w*.65,horizon+24],[w*.84,horizon-15],[w,horizon+30],[w,h],[0,h]],'#557e68');
+   ctx.fillStyle='#54804d';ctx.fillRect(0,horizon+25,w,h-horizon);
+   // Road perspective, with a slight curve.
+   const topY=horizon+18, leftTop=vanX-w*.025, rightTop=vanX+w*.025;
+   const road=ctx.createLinearGradient(0,topY,0,h);road.addColorStop(0,'#666d70');road.addColorStop(1,'#30363c');
+   drawPolygon(ctx,[[leftTop,topY],[rightTop,topY],[w*.99,h],[w*.01,h]],road);
+   ctx.strokeStyle='#e2e4df';ctx.lineWidth=2;
+   ctx.beginPath();ctx.moveTo(leftTop,topY);ctx.lineTo(w*.01,h);ctx.moveTo(rightTop,topY);ctx.lineTo(w*.99,h);ctx.stroke();
+   // Roadside trees approach the rider as virtual distance increases.
+   const travelled=gameDistanceKm*1000,spacing=38,loop=spacing*9,offset=travelled%spacing;
+   for(const side of [-1,1]){
+     for(let n=0;n<9;n++){
+       const ahead=(n*spacing-offset+loop)%loop;
+       const z=1-ahead/loop;
+       if(z<0.035||z>0.985)continue;
+       const depth=Math.pow(z,1.55),roadHalf=w*(.025+depth*.48);
+       const x=vanX+side*(roadHalf+w*(.035+depth*.06));
+       const y=topY+(h-topY)*depth;
+       const scale=.16+depth*1.35;
+       drawTree(ctx,x,y,scale,side);
+     }
+   }
+   // Dashed centre markings flow towards the rider at the live cycling speed.
+   const dashSpacing=30,dashLoop=dashSpacing*10,dashOffset=travelled%dashSpacing;
+   for(let n=0;n<10;n++){
+     const ahead=(n*dashSpacing-dashOffset+dashLoop)%dashLoop;
+     const z=1-ahead/dashLoop;
+     if(z<0.025||z>0.96)continue;
+     const depth=Math.pow(z,1.75),y=topY+(h-topY)*depth;
+     const dashW=1.2+depth*5.5,dashH=3+depth*34;
+     const x=vanX+(w*.01*depth);
+     ctx.fillStyle='#f2f0d7';ctx.fillRect(x-dashW/2,y-dashH/2,dashW,dashH);
+   }
+   // First-person cockpit: handlebar, brake hoods and the rider's gloved hands.
+   const baseY=h*.91+bob;
+   ctx.fillStyle='#182a3a';ctx.beginPath();ctx.moveTo(w*.27,baseY);ctx.quadraticCurveTo(w*.18,h*.90,w*.105,h*.955);ctx.lineTo(w*.17,h);ctx.lineTo(w*.83,h);ctx.lineTo(w*.895,h*.955);ctx.quadraticCurveTo(w*.82,h*.90,w*.73,baseY);ctx.closePath();ctx.fill();
+   ctx.strokeStyle='#111820';ctx.lineWidth=Math.max(9,w*.018);ctx.lineCap='round';ctx.beginPath();
+   ctx.moveTo(w*.12,h*.935);ctx.quadraticCurveTo(w*.20,h*.855,w*.34,h*.895);ctx.lineTo(w*.43,h*.93);ctx.lineTo(w*.57,h*.93);ctx.lineTo(w*.66,h*.895);ctx.quadraticCurveTo(w*.80,h*.855,w*.88,h*.935);ctx.stroke();
+   ctx.strokeStyle='#77828a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(w*.16,h*.932);ctx.quadraticCurveTo(w*.23,h*.875,w*.34,h*.913);ctx.moveTo(w*.84,h*.932);ctx.quadraticCurveTo(w*.77,h*.875,w*.66,h*.913);ctx.stroke();
+   ctx.fillStyle='#101923';ctx.beginPath();ctx.roundRect(w*.425,h*.91,w*.15,h*.09,9);ctx.fill();
+   ctx.fillStyle='#36d399';ctx.beginPath();ctx.roundRect(w*.465,h*.928,w*.07,h*.025,5);ctx.fill();
+   // Small motion cue when there is no live cadence/speed yet.
+   if(!gameStarted||speed<0.5){
+     ctx.fillStyle='#081523bb';ctx.beginPath();ctx.roundRect(w*.5-130,h*.55-22,260,44,12);ctx.fill();
+     ctx.fillStyle='#fff';ctx.font='600 14px system-ui';ctx.textAlign='center';ctx.fillText(gameStarted?'Pedala para avançar':'Carrega em “Começar percurso”',w/2,h*.55+5);
+   }
+ }
+ function gameLoop(now){
+   if(gameLastFrame===null)gameLastFrame=now;
+   const dt=Math.min(.05,Math.max(0,(now-gameLastFrame)/1000));gameLastFrame=now;
+   const speed=getCurrentSpeedKmh();
+   if(gameStarted&&speed>0)gameDistanceKm+=(speed*dt)/3600;
+   if(now-lastGameUiUpdate>300){renderGameHud();lastGameUiUpdate=now;}
+   drawGameScene(now);
+   gameFrameId=requestAnimationFrame(gameLoop);
+ }
+ function startGame(){
+   gameStarted=true;gameLastFrame=null;
+   $('startGame').disabled=true;$('pauseGame').disabled=false;
+   updateGameSegment(true);renderGameHud();
+   if(gameFrameId===null)gameFrameId=requestAnimationFrame(gameLoop);
+ }
+ function pauseGame(){
+   gameStarted=false;gameLastFrame=null;
+   $('startGame').disabled=false;$('pauseGame').disabled=true;
+   renderGameHud();drawGameScene(performance.now());
+ }
+ function resetGame(){
+   gameStarted=false;gameDistanceKm=0;gameLastFrame=null;gameSegmentKey=null;
+   $('startGame').disabled=false;$('pauseGame').disabled=true;
+   updateGameSegment(true);renderGameHud();drawGameScene(performance.now());
+ }
+ function showGame(){
+   requestAnimationFrame(()=>{drawGameScene(performance.now());renderGameHud();});
+ }
  async function connect(){
    if(!navigator.bluetooth){setStatus('Bluetooth não suportado. Usa Chrome/Edge em HTTPS.');return;}
    try{
@@ -211,7 +356,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
      $('connect').disabled=true;$('disconnect').disabled=false;setStatus('Ligada: '+(device.name||'YPOO-X3'),true);
    }catch(e){setStatus('Erro: '+(e.message||e));if(device?.gatt?.connected)device.gatt.disconnect();}
  }
- function onDisconnect(){bikeChar=null;device=null;$('connect').disabled=false;$('disconnect').disabled=true;setStatus('Desligada');}
+ function onDisconnect(){bikeChar=null;device=null;latest.speed=0;lastSpeedReceivedAt=0;$('connect').disabled=false;$('disconnect').disabled=true;setStatus('Desligada');renderGameHud();}
  function disconnect(){if(device?.gatt?.connected)device.gatt.disconnect();else onDisconnect();}
  function sessionTick(){const sec=elapsedBefore+(sessionActive?(Date.now()-sessionStart)/1000:0);$('sessionTime').textContent=fmtTime(sec);}
  function start(){
@@ -249,8 +394,13 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
      div.textContent=s.date+' · '+fmtTime(s.duration)+' · '+km;el.appendChild(div);
    });
  }
- document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===btn));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('hidden',x.id!==btn.dataset.tab));}));
- $('units').addEventListener('change',()=>updateUI({}));
+ document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===btn));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('hidden',x.id!==btn.dataset.tab));if(btn.dataset.tab==='game')showGame();}));
+ $('units').addEventListener('change',()=>{updateUI({});renderGameHud();});
+ $('startGame').addEventListener('click',startGame);
+ $('pauseGame').addEventListener('click',pauseGame);
+ $('resetGame').addEventListener('click',resetGame);
+ if('ResizeObserver' in window){new ResizeObserver(()=>{if(!$('game').classList.contains('hidden'))showGame();}).observe($('gameCanvas').parentElement);}
+ window.addEventListener('resize',()=>{if(!$('game').classList.contains('hidden'))showGame();});
  $('connect').addEventListener('click',connect);$('disconnect').addEventListener('click',disconnect);$('start').addEventListener('click',start);$('pause').addEventListener('click',pause);$('reset').addEventListener('click',reset);$('export').addEventListener('click',exportCSV);
  function extractYouTubeId(raw){
    try{
@@ -329,6 +479,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    },1000);
  });
  renderHistory();
+ updateGameSegment(true);
  if(!window.isSecureContext)setStatus('Para Bluetooth, abre num endereço HTTPS ou localhost.');
 })();
 </script>
