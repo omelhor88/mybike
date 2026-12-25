@@ -103,11 +103,6 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
       </div>
       <p class="note" id="videoMessage">Os links guardados ficam neste navegador/dispositivo.</p>
       <div class="row" style="margin-bottom:12px"><label class="note">Ou escolhe um vídeo local: <input type="file" id="videoFile" accept="video/*"></label></div>
-      <div class="row" style="margin-bottom:10px">
-        <label class="note">Percurso GPX: <input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label>
-        <label class="note">Configuração XML (opcional): <input type="file" id="routeXmlFile" accept=".xml,application/xml,text/xml"></label>
-      </div>
-      <p class="note" id="routeMessage">Ainda não foi carregado nenhum percurso GPX.</p>
       <div class="video-wrap">
         <div class="video-placeholder" id="videoPlaceholder">Cola um link do YouTube ou escolhe um vídeo local para começar 🚴</div>
         <video id="videoPlayer" class="hidden" controls controlsList="nofullscreen" playsinline></video>
@@ -120,7 +115,16 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
   <section id="game" class="view hidden">
     <div class="card">
       <h2>Percurso realista — câmara na primeira pessoa</h2>
-      <p class="note">No separador Vídeo, escolhe um MP4 do teu dispositivo ou um vídeo do YouTube. Também podes carregar o GPX do percurso para usar o perfil real de altitude nas subidas e descidas. Quando pedalas mais depressa, o vídeo acelera; quando abrandas, fica mais lento.</p>
+      <p class="note">No separador Vídeo, escolhe um MP4 do teu dispositivo ou um vídeo do YouTube. O percurso Le petit Menglonnais já vem incluído e carrega automaticamente. Quando pedalas mais depressa, o vídeo acelera; quando abrandas, fica mais lento.</p>
+      <div class="card section" style="padding:14px;background:#0c1727">
+        <h2>Configuração do percurso</h2>
+        <p class="note" id="routeMessage">A carregar o percurso predefinido…</p>
+        <div class="row" style="margin-top:8px">
+          <label class="note">Usar outro percurso GPX (opcional): <input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label>
+          <label class="note">Metadados XML (opcional): <input type="file" id="routeXmlFile" accept=".xml,application/xml,text/xml"></label>
+        </div>
+        <p class="note" style="margin-top:8px">O GPX e o XML enviados já estão incluídos no MyBike. Só precisas de selecionar um vídeo no separador Vídeo. Podes carregar outro GPX aqui para substituir temporariamente o percurso predefinido.</p>
+      </div>
       <div class="game-video-stage" id="gameVideoStage">
         <div id="gameVideoPlaceholder" class="game-video-placeholder">1. Vai ao separador Vídeo e escolhe um MP4 local ou YouTube.<br>2. Opcional: carrega também o ficheiro GPX do percurso.<br>3. Volta aqui e carrega em Começar percurso.</div>
         <div id="gameYoutubePlayer" class="hidden" title="Percurso POV do YouTube"></div>
@@ -660,6 +664,20 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  });
  renderSavedYoutube();
  $('clearHistory').addEventListener('click',()=>{if(confirm('Apagar todas as sessões guardadas neste navegador?')){sessions=[];localStorage.removeItem('mybike_sessions');renderHistory();}});
+async function loadDefaultRoute(){
+   try{
+     const response=await fetch('routes/menglonnais.json',{cache:'no-cache'});
+     if(!response.ok)throw new Error('HTTP '+response.status);
+     const data=await response.json();
+     if(!Array.isArray(data.points)||data.points.length<2)throw new Error('Perfil GPX sem pontos suficientes.');
+     gpxRoute={name:data.name||'Le petit Menglonnais',points:data.points.map(pair=>({distanceKm:Number(pair[0])/1000,ele:Number(pair[1])/10})),totalDistanceKm:Number(data.distanceM)/1000,totalAscentM:Number(data.ascentM)};
+     gpxRouteName='Le petit Menglonnais';
+     gpxMetadata={title:data.title||'Menglonnais',frameRate:30,startFrame:1,endFrame:53490,videoPath:'FR_Le_petit_Menglonnais.mp4',gpxPath:'FR_Le_petit_Menglonnais.gpx',information:'Percurso predefinido incluído no MyBike.'};
+     renderRouteMessage();updateGameSegment(true);renderGameHud();
+   }catch(error){
+     $('routeMessage').textContent='Não foi possível carregar o percurso incluído: '+error.message+'. Verifica se o ficheiro routes/menglonnais.json foi publicado no Vercel.';
+   }
+ }
 function childText(node,name){
    const el=Array.from(node.children||[]).find(child=>child.localName===name);
    return el?el.textContent.trim():'';
@@ -748,6 +766,7 @@ function childText(node,name){
  });
  renderHistory();
  updateGameSegment(true);
+ loadDefaultRoute();
  loadYouTubeApi();
  setInterval(()=>{applyVideoSpeedSync(activeVideoSlot);},1000);
  if(!window.isSecureContext)setStatus('Para Bluetooth, abre num endereço HTTPS ou localhost.');
