@@ -100,8 +100,8 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  function parseBikeData(data){
    const b=new DataView(data.buffer,data.byteOffset,data.byteLength);if(b.byteLength<2)return {};
    let i=0;const flags=b.getUint16(i,true);i+=2;const out={flags};const has=bit=>!!(flags&(1<<bit));
-   if(!has(0)){if(i+2>b.byteLength)return out;out.speed=b.getUint16(i,true)/100;i+=2;}
-   if(has(1)){if(i+2>b.byteLength)return out;out.avgSpeed=b.getUint16(i,true)/100;i+=2;}
+   if(!has(0)){if(i+2>b.byteLength)return out;out.speed=(b.getUint16(i,true)/100)/1.609344;i+=2;} // Correção empírica BC710: o valor recebido vem 1,609344x acima do LCD.
+   if(has(1)){if(i+2>b.byteLength)return out;out.avgSpeed=(b.getUint16(i,true)/100)/1.609344;i+=2;}
    if(has(2)){if(i+2>b.byteLength)return out;out.cadence=b.getUint16(i,true)/2;i+=2;}
    if(has(3)){if(i+2>b.byteLength)return out;out.avgCadence=b.getUint16(i,true)/2;i+=2;}
    if(has(4)){if(i+3>b.byteLength)return out;out.distance=b.getUint8(i)|(b.getUint8(i+1)<<8)|(b.getUint8(i+2)<<16);i+=3;}
