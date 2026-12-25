@@ -17,10 +17,10 @@ button.primary{background:var(--accent);color:#062217;border-color:var(--accent)
 .tabs{display:flex;gap:8px;margin:20px 0;flex-wrap:wrap}.tab{background:transparent}.tab.active{border-color:var(--accent);color:var(--accent)}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.card{background:linear-gradient(160deg,var(--panel),#111b2b);border:1px solid var(--line);border-radius:17px;padding:17px;min-width:0}.metric small{color:var(--muted);display:block}.metric strong{display:block;font-size:clamp(25px,4vw,36px);margin:7px 0 0;font-variant-numeric:tabular-nums}.unit{font-size:13px;color:var(--muted);font-weight:500}
 .section{margin-top:16px}.section h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted)}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{min-width:0}
-input{background:#0c1727;border:1px solid var(--line);color:var(--text);padding:10px;border-radius:9px;max-width:100%}
+input,select{background:#0c1727;border:1px solid var(--line);color:var(--text);padding:10px;border-radius:9px;max-width:100%}
 .video-wrap{background:#05080e;border-radius:14px;overflow:hidden;min-height:180px;display:grid;place-items:center;position:relative}
-video{width:100%;max-height:62vh;background:#05080e}.video-placeholder{padding:35px;text-align:center;color:var(--muted)}
-.overlay{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}.chip{background:#07101bd9;border:1px solid #ffffff24;padding:7px 10px;border-radius:9px;font-weight:800;font-variant-numeric:tabular-nums}
+video{width:100%;max-height:62vh;background:#05080e}.video-wrap iframe{display:block;width:100%;aspect-ratio:16/9;height:auto;min-height:220px;border:0;background:#05080e}.video-placeholder{padding:35px;text-align:center;color:var(--muted)}
+.overlay{position:absolute;z-index:3;left:10px;right:10px;top:10px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}.chip{background:#07101bd9;border:1px solid #ffffff24;padding:7px 10px;border-radius:9px;font-weight:800;font-variant-numeric:tabular-nums}
 .road{height:250px;border-radius:14px;overflow:hidden;position:relative;background:linear-gradient(#6ab6df 0 48%,#7eb46b 48% 58%,#344b45 58%);display:flex;align-items:end;justify-content:center}
 .road:before{content:"";position:absolute;bottom:-80px;width:75%;height:230px;background:#303846;clip-path:polygon(35% 0,65% 0,100% 100%,0 100%)}
 .road:after{content:"";position:absolute;bottom:-30px;width:5px;height:230px;background:repeating-linear-gradient(to bottom,#fff 0 22px,transparent 22px 43px);animation:road .6s linear infinite}
@@ -46,7 +46,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
   <section id="train" class="view">
     <div class="grid">
       <div class="card metric"><small>Velocidade instantânea</small><strong id="speed">— <span class="unit">km/h</span></strong></div>
-      <div class="card metric"><small>Velocidade média</small><strong id="avgSpeed">— <span class="unit">km/h</span></strong></div>
+      <div class="card metric"><small>Velocidade média (calculada)</small><strong id="avgSpeed">— <span class="unit">km/h</span></strong></div>
       <div class="card metric"><small>Distância</small><strong id="distance">— <span class="unit">km</span></strong></div>
       <div class="card metric"><small>Cadência</small><strong id="cadence">— <span class="unit">RPM</span></strong></div>
       <div class="card metric"><small>Potência</small><strong id="power">— <span class="unit">W</span></strong></div>
@@ -69,9 +69,20 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
     </div>
   </section>
   <section id="video" class="view hidden">
-    <div class="card"><h2>Pedalar com vídeo</h2><p class="note">Escolhe um vídeo guardado no telemóvel ou computador. Os indicadores ficam sobre o vídeo. O ficheiro é reproduzido localmente e não é enviado para nenhum servidor.</p>
-      <div class="row" style="margin-bottom:12px"><input type="file" id="videoFile" accept="video/*"></div>
-      <div class="video-wrap"><div class="video-placeholder" id="videoPlaceholder">Escolhe um vídeo para começar 🚴</div><video id="videoPlayer" class="hidden" controls playsinline></video>
+    <div class="card"><h2>Pedalar com vídeo</h2>
+      <p class="note">Cola um link do YouTube para o reproduzir aqui com os indicadores da bicicleta por cima. Também podes escolher um vídeo guardado no teu dispositivo. Alguns vídeos do YouTube podem bloquear a reprodução incorporada pelo autor.</p>
+      <div class="row" style="margin-bottom:10px">
+        <input id="youtubeUrl" type="url" placeholder="Cola aqui o link do YouTube…" style="flex:1;min-width:220px">
+        <button class="primary" id="loadYoutube">Reproduzir YouTube</button>
+        <button id="saveYoutube">Guardar link</button>
+      </div>
+      <div class="row" id="savedYoutubeList" style="margin-bottom:10px"></div>
+      <p class="note" id="videoMessage">Os links guardados ficam neste navegador/dispositivo.</p>
+      <div class="row" style="margin-bottom:12px"><label class="note">Ou escolhe um vídeo local: <input type="file" id="videoFile" accept="video/*"></label></div>
+      <div class="video-wrap">
+        <div class="video-placeholder" id="videoPlaceholder">Cola um link do YouTube ou escolhe um vídeo local para começar 🚴</div>
+        <video id="videoPlayer" class="hidden" controls playsinline></video>
+        <iframe id="youtubePlayer" class="hidden" title="Vídeo do YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
         <div class="overlay"><span class="chip">⚡ <b id="vSpeed">—</b> <span id="vSpeedUnit">km/h</span></span><span class="chip">↔ <b id="vDistance">—</b> <span id="vDistanceUnit">km</span></span><span class="chip">RPM <b id="vCadence">—</b></span><span class="chip">W <b id="vPower">—</b></span></div>
       </div>
     </div>
@@ -90,9 +101,11 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  'use strict';
  const $ = id => document.getElementById(id);
  const UUID = {service:0x1826,bike:0x2AD2};
- let device=null, bikeChar=null, sessionActive=false, sessionStart=0, elapsedBefore=0, timer=null;
- let latest={}, samples=[], sessions=[];
+ let device=null, bikeChar=null, sessionActive=false, sessionStart=0, elapsedBefore=0, timer=null, averageTimer=null;
+ let averageDistanceKm=0, averageLastAt=null, averageLastSpeed=null;
+ let latest={}, samples=[], sessions=[], savedYoutubeLinks=[];
  try{sessions=JSON.parse(localStorage.getItem('mybike_sessions')||'[]');if(!Array.isArray(sessions))sessions=[];}catch{sessions=[];}
+ try{savedYoutubeLinks=JSON.parse(localStorage.getItem('mybike_youtube_links')||'[]');if(!Array.isArray(savedYoutubeLinks))savedYoutubeLinks=[];}catch{savedYoutubeLinks=[];}
  const fmtTime = s => {s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
  const num = (v,d=1) => Number.isFinite(v)?v.toFixed(d):'—';
  function setStatus(s,on=false){$('status').textContent=s;$('dot').classList.toggle('on',on);}
@@ -116,15 +129,36 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    out.bytes=Array.from(new Uint8Array(data.buffer,data.byteOffset,data.byteLength)).map(x=>x.toString(16).padStart(2,'0')).join(' ');
    return out;
  }
+ function addAverageDistanceSample(speed, timestamp=Date.now()){
+   if(!sessionActive || !Number.isFinite(speed))return;
+   if(averageLastAt!==null && Number.isFinite(averageLastSpeed)){
+     const seconds=(timestamp-averageLastAt)/1000;
+     // Integração trapezoidal entre notificações FTMS consecutivas.
+     // Ignora intervalos longos para não inventar distância se o separador ficar em segundo plano.
+     if(seconds>0 && seconds<=5)averageDistanceKm+=((averageLastSpeed+speed)/2)*(seconds/3600);
+   }
+   averageLastAt=timestamp;
+   averageLastSpeed=speed;
+ }
+ function renderCalculatedAverage(){
+   const seconds=elapsedBefore+(sessionActive?(Date.now()-sessionStart)/1000:0);
+   const averageKmh=seconds>0.5?averageDistanceKm/(seconds/3600):NaN;
+   const miles=$('units').value==='mi';
+   const factor=miles?1/1.609344:1;
+   put('avgSpeed',Number.isFinite(averageKmh)?averageKmh*factor:NaN,miles?'mph':'km/h');
+   latest.calculatedAvgSpeed=averageKmh;
+ }
  function updateUI(d){
    latest={...latest,...d};
+   if(Object.prototype.hasOwnProperty.call(d,'speed') && Number.isFinite(d.speed)){
+     addAverageDistanceSample(d.speed);
+   }
    const miles=$('units').value==='mi';
    const speedFactor=miles?1/1.609344:1;
    const distanceFactor=miles?1/1609.344:1/1000;
    const speedUnit=miles?'mph':'km/h', distanceUnit=miles?'mi':'km';
    const distance=Number.isFinite(latest.distance)?latest.distance*distanceFactor:NaN;
    put('speed',Number.isFinite(latest.speed)?latest.speed*speedFactor:NaN,speedUnit);
-   put('avgSpeed',Number.isFinite(latest.avgSpeed)?latest.avgSpeed*speedFactor:NaN,speedUnit);
    put('distance',distance,distanceUnit,2);
    put('cadence',latest.cadence,'RPM');put('power',latest.power,'W',0);put('resistance',latest.resistance,'',0);
    put('calories',latest.energy,'kcal',0);put('heart',latest.heart,'bpm',0);put('deviceTime',Number.isFinite(latest.elapsed)?latest.elapsed/60:NaN,'min');
@@ -133,7 +167,8 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    put('vCadence',latest.cadence,'',0);put('vPower',latest.power,'',0);
    put('gSpeed',Number.isFinite(latest.speed)?latest.speed*speedFactor:NaN,speedUnit);
    put('gDistance',distance,distanceUnit,2);put('gPower',latest.power,'W',0);
-   if(sessionActive)samples.push({timestamp:new Date().toISOString(),...latest});
+   renderCalculatedAverage();
+   if(sessionActive)samples.push({timestamp:new Date().toISOString(),...latest,calculatedAvgSpeed:latest.calculatedAvgSpeed});
  }
  async function connect(){
    if(!navigator.bluetooth){setStatus('Bluetooth não suportado. Usa Chrome/Edge em HTTPS.');return;}
@@ -152,17 +187,30 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  function onDisconnect(){bikeChar=null;device=null;$('connect').disabled=false;$('disconnect').disabled=true;setStatus('Desligada');}
  function disconnect(){if(device?.gatt?.connected)device.gatt.disconnect();else onDisconnect();}
  function sessionTick(){const sec=elapsedBefore+(sessionActive?(Date.now()-sessionStart)/1000:0);$('sessionTime').textContent=fmtTime(sec);}
- function start(){if(sessionActive)return;sessionActive=true;sessionStart=Date.now();$('sessionState').textContent='Sessão em curso';$('start').disabled=true;$('pause').disabled=false;if(!timer)timer=setInterval(sessionTick,500);}
- function pause(){if(!sessionActive)return;elapsedBefore+=(Date.now()-sessionStart)/1000;sessionActive=false;$('sessionState').textContent='Em pausa';$('start').disabled=false;$('pause').disabled=true;sessionTick();}
+ function start(){
+   if(sessionActive)return;
+   if(elapsedBefore===0 && samples.length===0){averageDistanceKm=0;averageLastAt=null;averageLastSpeed=null;}
+   sessionActive=true;sessionStart=Date.now();averageLastAt=null;averageLastSpeed=null;
+   $('sessionState').textContent='Sessão em curso';$('start').disabled=true;$('pause').disabled=false;
+   if(!timer)timer=setInterval(sessionTick,500);
+   if(!averageTimer)averageTimer=setInterval(renderCalculatedAverage,5000);
+   renderCalculatedAverage();
+ }
+ function pause(){
+   if(!sessionActive)return;
+   if(Number.isFinite(latest.speed))addAverageDistanceSample(latest.speed,Date.now());
+   elapsedBefore+=(Date.now()-sessionStart)/1000;sessionActive=false;averageLastAt=null;averageLastSpeed=null;
+   $('sessionState').textContent='Em pausa';$('start').disabled=false;$('pause').disabled=true;sessionTick();renderCalculatedAverage();
+ }
  function reset(){
    if(sessionActive)pause();
    if(samples.length){const last=samples[samples.length-1];const s={date:new Date().toLocaleString('pt-PT'),duration:Math.round(elapsedBefore),samples};sessions.unshift(s);try{localStorage.setItem('mybike_sessions',JSON.stringify(sessions));}catch(e){alert('Não foi possível guardar o histórico local: '+e.message);}renderHistory();}
-   elapsedBefore=0;samples=[];$('sessionTime').textContent='00:00';$('sessionState').textContent='Pronto a começar';$('start').disabled=false;$('pause').disabled=true;
+   elapsedBefore=0;samples=[];averageDistanceKm=0;averageLastAt=null;averageLastSpeed=null;$('sessionTime').textContent='00:00';$('sessionState').textContent='Pronto a começar';$('start').disabled=false;$('pause').disabled=true;renderCalculatedAverage();
  }
  function download(blob,name){const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  function exportCSV(){
    if(!samples.length){alert('Ainda não há dados nesta sessão.');return;}
-   const keys=['timestamp','speed','avgSpeed','distance','cadence','avgCadence','power','avgPower','resistance','energy','heart','elapsed'];
+   const keys=['timestamp','speed','calculatedAvgSpeed','distance','cadence','avgCadence','power','avgPower','resistance','energy','heart','elapsed'];
    const lines=[keys.join(';'),...samples.map(s=>keys.map(k=>s[k]??'').join(';'))];
    download(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'}),'mybike-treino.csv');
  }
@@ -177,7 +225,53 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===btn));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('hidden',x.id!==btn.dataset.tab));}));
  $('units').addEventListener('change',()=>updateUI({}));
  $('connect').addEventListener('click',connect);$('disconnect').addEventListener('click',disconnect);$('start').addEventListener('click',start);$('pause').addEventListener('click',pause);$('reset').addEventListener('click',reset);$('export').addEventListener('click',exportCSV);
- $('videoFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;$('videoPlayer').src=URL.createObjectURL(f);$('videoPlayer').classList.remove('hidden');$('videoPlaceholder').classList.add('hidden');});
+ function extractYouTubeId(raw){
+   try{
+     const url=new URL(raw.trim());
+     const host=url.hostname.toLowerCase().replace(/^www\./,'');
+     let id='';
+     if(host==='youtu.be')id=url.pathname.split('/').filter(Boolean)[0]||'';
+     else if(host==='youtube.com' || host==='m.youtube.com' || host==='music.youtube.com'){
+       id=url.searchParams.get('v')||'';
+       if(!id){const parts=url.pathname.split('/').filter(Boolean);const marker=parts.findIndex(p=>['embed','shorts','live'].includes(p));if(marker>=0)id=parts[marker+1]||'';}
+     }
+     return /^[A-Za-z0-9_-]{11}$/.test(id)?id:null;
+   }catch{return null;}
+ }
+ function loadYouTube(){
+   const raw=$('youtubeUrl').value.trim(), id=extractYouTubeId(raw);
+   if(!id){$('videoMessage').textContent='Link inválido. Cola um link normal do YouTube, youtu.be, Shorts ou Live.';return;}
+   $('videoPlayer').pause();$('videoPlayer').removeAttribute('src');$('videoPlayer').classList.add('hidden');
+   $('videoPlaceholder').classList.add('hidden');$('youtubePlayer').classList.remove('hidden');
+   $('youtubePlayer').src='https://www.youtube-nocookie.com/embed/'+id+'?rel=0&playsinline=1';
+   $('videoMessage').textContent='Vídeo carregado. Os indicadores MyBike ficam sobrepostos. Se o proprietário bloquear a incorporação, abre o vídeo diretamente no YouTube.';
+ }
+ function renderSavedYoutube(){
+   const list=$('savedYoutubeList');list.replaceChildren();
+   if(!savedYoutubeLinks.length){const note=document.createElement('span');note.className='note';note.textContent='Ainda não guardaste links.';list.appendChild(note);return;}
+   savedYoutubeLinks.forEach((url,index)=>{
+     const open=document.createElement('button');open.textContent='Vídeo '+(index+1);open.title=url;
+     open.addEventListener('click',()=>{$('youtubeUrl').value=url;loadYouTube();});
+     const remove=document.createElement('button');remove.textContent='×';remove.title='Remover link guardado';
+     remove.addEventListener('click',()=>{savedYoutubeLinks.splice(index,1);localStorage.setItem('mybike_youtube_links',JSON.stringify(savedYoutubeLinks));renderSavedYoutube();});
+     list.append(open,remove);
+   });
+ }
+ $('loadYoutube').addEventListener('click',loadYouTube);
+ $('saveYoutube').addEventListener('click',()=>{
+   const raw=$('youtubeUrl').value.trim();
+   if(!extractYouTubeId(raw)){$('videoMessage').textContent='Cola primeiro um link válido do YouTube.';return;}
+   if(!savedYoutubeLinks.includes(raw))savedYoutubeLinks.push(raw);
+   try{localStorage.setItem('mybike_youtube_links',JSON.stringify(savedYoutubeLinks));renderSavedYoutube();$('videoMessage').textContent='Link guardado neste navegador.';}
+   catch(e){$('videoMessage').textContent='Não foi possível guardar o link: '+e.message;}
+ });
+ $('videoFile').addEventListener('change',e=>{
+   const f=e.target.files[0];if(!f)return;
+   $('youtubePlayer').src='';$('youtubePlayer').classList.add('hidden');
+   $('videoPlaceholder').classList.add('hidden');$('videoPlayer').src=URL.createObjectURL(f);$('videoPlayer').classList.remove('hidden');
+   $('videoMessage').textContent='A reproduzir vídeo local.';
+ });
+ renderSavedYoutube();
  $('clearHistory').addEventListener('click',()=>{if(confirm('Apagar todas as sessões guardadas neste navegador?')){sessions=[];localStorage.removeItem('mybike_sessions');renderHistory();}});
  let intervalTimer=null,remaining=0,phase='work',round=0;
  $('intervalStart').addEventListener('click',()=>{
