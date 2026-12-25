@@ -149,7 +149,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  let gameStarted=false, gameDistanceKm=0, gameLastFrame=null, gameSegmentKey=null, gameFrameId=null, lastGameUiUpdate=0, lastSpeedReceivedAt=0;
  let latest={}, samples=[], sessions=[], savedYoutubeLinks=[];
  let youtubeApiReady=false, currentYouTubeId=null, activeVideoSlot='video';
- const youtubePlayers={video:null,game:null}, youtubePlayerReady={video:false,game:false}, youtubeRates={video:[1],game:[1]}, youtubePendingCue={video:false,game:false}, youtubeLastSetRate={video:null,game:null};
+ const youtubePlayers={video:null,game:null}, youtubePlayerReady={video:false,game:false}, youtubeRates={video:[1],game:[1]}, youtubeLoadedId={video:null,game:null}, youtubePendingCue={video:false,game:false}, youtubeLastSetRate={video:null,game:null};
  let localVideoRate=1;
  try{sessions=JSON.parse(localStorage.getItem('mybike_sessions')||'[]');if(!Array.isArray(sessions))sessions=[];}catch{sessions=[];}
  try{savedYoutubeLinks=JSON.parse(localStorage.getItem('mybike_youtube_links')||'[]');if(!Array.isArray(savedYoutubeLinks))savedYoutubeLinks=[];}catch{savedYoutubeLinks=[];}
@@ -262,6 +262,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    updateGameSegment();
  }
  function getDesiredVideoRate(){
+   if(!lastSpeedReceivedAt)return 1;
    const base=Math.min(50,Math.max(5,Number($('baseVideoSpeed').value)||20));
    const speed=getCurrentSpeedKmh();
    return Math.min(2,Math.max(.25,speed/base));
@@ -295,6 +296,8 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    try{rates=player.getAvailablePlaybackRates()||[1];}catch{}
    youtubeRates[slot]=rates;
    const actual=safeGetPlaybackRate(player);
+   let state=-1;try{state=player.getPlayerState();}catch{}
+   if(state===-1){updateVideoRateStatus('A aguardar que o vídeo fique pronto para sincronizar.');return;}
    if(!enabled){
      if(Number.isFinite(actual)&&Math.abs(actual-1)>.01)player.setPlaybackRate(1);
      updateVideoRateStatus('Sincronização desligada; velocidade do YouTube em 1×.');
@@ -368,9 +371,9 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
      $('gameYoutubePlayer').classList.remove('hidden');
      ensureYoutubePlayer('game');
      const p=youtubePlayers.game;
-     if(p&&youtubePlayerReady.game){
-       try{p.cueVideoById(currentYouTubeId);}catch{}
-     }else youtubePendingCue.game=true;
+     if(p&&youtubePlayerReady.game && youtubeLoadedId.game!==currentYouTubeId){
+       try{p.cueVideoById(currentYouTubeId);youtubeLoadedId.game=currentYouTubeId;youtubeLastSetRate.game=null;}catch{}
+     }else if(!p||!youtubePlayerReady.game)youtubePendingCue.game=true;
    }else{
      $('gameVideoPlaceholder').classList.remove('hidden');
      $('gameYoutubePlayer').classList.add('hidden');
@@ -516,7 +519,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
          iframe.setAttribute('allowfullscreen','');
          iframe.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; web-share');
          if(currentYouTubeId){
-           try{event.target.cueVideoById(currentYouTubeId);}catch{}
+           try{event.target.cueVideoById(currentYouTubeId);youtubeLoadedId[slot]=currentYouTubeId;}catch{}
          }
          if(slot==='game'&&gameStarted){
            try{event.target.playVideo();}catch{}
@@ -526,9 +529,9 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
          if(slot==='video')$('videoMessage').textContent='Vídeo carregado. Carrega em Play. A sincronização adapta a velocidade às opções permitidas pelo vídeo.';
        },
        onStateChange:event=>{
-         if(event.data===YT.PlayerState.PLAYING){
-           activeVideoSlot=slot;
+         if(event.data===YT.PlayerState.CUED || event.data===YT.PlayerState.PLAYING){
            try{youtubeRates[slot]=event.target.getAvailablePlaybackRates()||[1];}catch{}
+           if(event.data===YT.PlayerState.PLAYING)activeVideoSlot=slot;
            applyVideoSpeedSync(slot);
          }
          if(event.data===YT.PlayerState.PAUSED && slot==='game' && gameStarted){
@@ -563,7 +566,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    loadYouTubeApi();
    if(youtubeApiReady){
      const player=ensureYoutubePlayer('video');
-     if(player&&youtubePlayerReady.video){player.cueVideoById(id);youtubeLastSetRate.video=null;}
+     if(player&&youtubePlayerReady.video && youtubeLoadedId.video!==id){player.cueVideoById(id);youtubeLoadedId.video=id;youtubeLastSetRate.video=null;}
    }
    $('videoMessage').textContent='Vídeo preparado. Carrega em Play no leitor. Se o vídeo permitir velocidades variáveis, o MyBike acompanha a tua pedalada.';
    if(!$('game').classList.contains('hidden'))showGame();
