@@ -26,6 +26,8 @@ Protótipo: painel de treino, ligação FTMS, velocidade média calculada localm
 - A velocidade média integra as leituras sucessivas (método trapezoidal); intervalos de notificações superiores a 5 segundos são ignorados para evitar estimativas erradas após suspensões do separador.
 - Links YouTube guardados e sessões ficam no armazenamento local do browser, não na nuvem.
 - Alguns vídeos YouTube não permitem reprodução incorporada; nesses casos será necessário abri-los diretamente no YouTube.
+- O botão próprio de ecrã inteiro maximiza o contentor inteiro do vídeo para manter as métricas MyBike visíveis sobre o vídeo.
+- A resistência é apresentada como valor reportado por FTMS. Se a BC710 enviar sempre `1` mesmo ao alterar o botão físico, a aplicação não consegue inferir a resistência mecânica real a partir desse valor fixo.
 
 ## Limitações conhecidas
 - As funcionalidades declaradas em `Fitness Machine Feature` não garantem que cada campo seja enviado em todos os pacotes `Indoor Bike Data`.
