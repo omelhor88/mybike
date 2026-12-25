@@ -672,7 +672,9 @@ async function loadDefaultRoute(){
      if(!Array.isArray(data.points)||data.points.length<2)throw new Error('Perfil GPX sem pontos suficientes.');
      gpxRoute={name:data.name||'Le petit Menglonnais',points:data.points.map(pair=>({distanceKm:Number(pair[0])/1000,ele:Number(pair[1])/10})),totalDistanceKm:Number(data.distanceM)/1000,totalAscentM:Number(data.ascentM)};
      gpxRouteName='Le petit Menglonnais';
-     gpxMetadata={title:data.title||'Menglonnais',frameRate:30,startFrame:1,endFrame:53490,videoPath:'FR_Le_petit_Menglonnais.mp4',gpxPath:'FR_Le_petit_Menglonnais.gpx',information:'Percurso predefinido incluído no MyBike.'};
+     const xmlResponse=await fetch('routes/menglonnais.xml',{cache:'no-cache'});
+     if(xmlResponse.ok)readXmlMetadata(await xmlResponse.text(),'Menglonnais');
+     else gpxMetadata={title:data.title||'Menglonnais',frameRate:30,startFrame:1,endFrame:53490,videoPath:'FR_Le_petit_Menglonnais.mp4',gpxPath:'FR_Le_petit_Menglonnais.gpx',information:'Percurso predefinido incluído no MyBike.'};
      renderRouteMessage();updateGameSegment(true);renderGameHud();
    }catch(error){
      $('routeMessage').textContent='Não foi possível carregar o percurso incluído: '+error.message+'. Verifica se o ficheiro routes/menglonnais.json foi publicado no Vercel.';
