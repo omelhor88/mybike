@@ -27,10 +27,15 @@ video{width:100%;max-height:62vh;background:#05080e}.video-wrap iframe{position:
 .video-wrap:fullscreen video,.video-wrap:-webkit-full-screen video{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain}
 .video-wrap:fullscreen .overlay,.video-wrap:-webkit-full-screen .overlay{top:12px;left:12px;right:115px}
 .video-wrap:fullscreen .fullscreen-button,.video-wrap:-webkit-full-screen .fullscreen-button{top:12px;right:12px}
-.road{height:250px;border-radius:14px;overflow:hidden;position:relative;background:linear-gradient(#6ab6df 0 48%,#7eb46b 48% 58%,#344b45 58%);display:flex;align-items:end;justify-content:center}
-.road:before{content:"";position:absolute;bottom:-80px;width:75%;height:230px;background:#303846;clip-path:polygon(35% 0,65% 0,100% 100%,0 100%)}
-.road:after{content:"";position:absolute;bottom:-30px;width:5px;height:230px;background:repeating-linear-gradient(to bottom,#fff 0 22px,transparent 22px 43px);animation:road .6s linear infinite}
-@keyframes road{to{transform:translateY(43px)}}.rider{z-index:1;font-size:48px;margin-bottom:25px;filter:drop-shadow(0 5px 3px #0008)}
+.game-stage{position:relative;width:100%;height:min(68vh,640px);min-height:390px;background:#86bfe0;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#gameCanvas{display:block;width:100%;height:100%}
+.game-hud{position:absolute;z-index:2;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.game-hud .chip{background:#07101bd9;border:1px solid #ffffff35;backdrop-filter:blur(5px);font-size:13px}
+.game-coach{margin-top:12px;padding:13px 15px;border-radius:12px;background:#183047;border:1px solid #37546d;line-height:1.45}
+.game-coach.climb{background:#49351b;border-color:#a97932}
+.game-coach.downhill{background:#173a38;border-color:#2d8276}
+.game-controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+@media(max-width:600px){.game-stage{height:58vh;min-height:330px}.game-hud{top:8px;left:8px;right:8px;gap:5px}.game-hud .chip{font-size:11px;padding:6px 8px}}
 .note{font-size:13px;color:var(--muted);line-height:1.55}.hidden{display:none!important}.bigtime{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums}
 footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
 @media(max-width:720px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.status{width:100%;margin-left:0}header{position:static}.metric strong{font-size:27px}}
@@ -56,7 +61,6 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
       <div class="card metric"><small>Distância</small><strong id="distance">— <span class="unit">km</span></strong></div>
       <div class="card metric"><small>Cadência</small><strong id="cadence">— <span class="unit">RPM</span></strong></div>
       <div class="card metric"><small>Potência</small><strong id="power">— <span class="unit">W</span></strong></div>
-      <div class="card metric"><small>Resistência reportada (FTMS)</small><strong id="resistance">—</strong><span class="note">Valor enviado pela bicicleta; pode não representar a posição real do botão.</span></div>
       <div class="card metric"><small>Calorias</small><strong id="calories">— <span class="unit">kcal</span></strong></div>
       <div class="card metric"><small>Frequência cardíaca</small><strong id="heart">— <span class="unit">bpm</span></strong></div>
       <div class="card metric"><small>Tempo da bicicleta</small><strong id="deviceTime">— <span class="unit">min</span></strong></div>
@@ -95,9 +99,25 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
     </div>
   </section>
   <section id="game" class="view hidden">
-    <div class="card"><h2>Estrada virtual — protótipo</h2><p class="note">A velocidade recebida faz avançar a animação da estrada. É um primeiro mini-jogo visual; numa fase seguinte podemos criar percursos 3D, adversários e metas.</p>
-      <div class="road"><div class="rider">🚴</div></div>
-      <div class="grid section"><div class="card metric"><small>Velocidade</small><strong id="gSpeed">— <span class="unit">km/h</span></strong></div><div class="card metric"><small>Distância</small><strong id="gDistance">— <span class="unit">km</span></strong></div><div class="card metric"><small>Potência</small><strong id="gPower">— <span class="unit">W</span></strong></div></div>
+    <div class="card">
+      <h2>Percurso virtual — visão de ciclista</h2>
+      <p class="note">A estrada avança à velocidade a que pedalas. O percurso alterna entre plano, subida de montanha e descida. Quando começa uma subida, o MyBike avisa-te para aumentares manualmente a resistência na bicicleta.</p>
+      <div class="game-stage">
+        <canvas id="gameCanvas" aria-label="Percurso virtual de ciclismo em primeira pessoa"></canvas>
+        <div class="game-hud">
+          <span class="chip">⚡ <b id="gSpeed">0.0</b> <span id="gSpeedUnit">km/h</span></span>
+          <span class="chip">↔ <b id="gDistance">0.00</b> <span id="gDistanceUnit">km</span></span>
+          <span class="chip">⛰️ <b id="gGrade">0%</b></span>
+          <span class="chip">🏁 Volta <b id="gLap">1</b></span>
+        </div>
+      </div>
+      <div id="gameCoach" class="game-coach"><strong id="gameCoachTitle">Aquecimento</strong><div id="gameCoachText" class="note">Liga a bicicleta, carrega em começar e pedala para avançar no percurso.</div></div>
+      <div class="game-controls">
+        <button class="primary" id="startGame">Começar percurso</button>
+        <button id="pauseGame" disabled>Pausar</button>
+        <button id="resetGame">Recomeçar</button>
+      </div>
+      <p class="note" style="margin-top:10px">A paisagem é um cenário 2D desenhado em perspetiva de primeira pessoa. A velocidade vem da bicicleta; a inclinação é uma simulação do percurso. Ajusta a resistência manualmente quando receberes o aviso de subida.</p>
     </div>
   </section>
   <section id="history" class="view hidden"><div class="card"><h2>Histórico neste dispositivo</h2><p class="note">As sessões concluídas ficam guardadas neste navegador. Podes exportar os dados de cada sessão em CSV para Excel ou outras aplicações.</p><div id="historyList" class="note">Ainda não existem sessões guardadas.</div><button id="clearHistory" style="margin-top:12px">Apagar histórico local</button></div></section>
@@ -110,6 +130,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  const UUID = {service:0x1826,bike:0x2AD2};
  let device=null, bikeChar=null, sessionActive=false, sessionStart=0, elapsedBefore=0, timer=null, averageTimer=null;
  let averageDistanceKm=0, averageLastAt=null, averageLastSpeed=null;
+ let gameStarted=false, gameDistanceKm=0, gameLastFrame=null, gameSegmentKey=null, gameFrameId=null, lastGameUiUpdate=0;
  let latest={}, samples=[], sessions=[], savedYoutubeLinks=[];
  try{sessions=JSON.parse(localStorage.getItem('mybike_sessions')||'[]');if(!Array.isArray(sessions))sessions=[];}catch{sessions=[];}
  try{savedYoutubeLinks=JSON.parse(localStorage.getItem('mybike_youtube_links')||'[]');if(!Array.isArray(savedYoutubeLinks))savedYoutubeLinks=[];}catch{savedYoutubeLinks=[];}
@@ -125,7 +146,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    if(has(2)){if(i+2>b.byteLength)return out;out.cadence=b.getUint16(i,true)/2;i+=2;}
    if(has(3)){if(i+2>b.byteLength)return out;out.avgCadence=b.getUint16(i,true)/2;i+=2;}
    if(has(4)){if(i+3>b.byteLength)return out;out.distance=b.getUint8(i)|(b.getUint8(i+1)<<8)|(b.getUint8(i+2)<<16);i+=3;}
-   if(has(5)){if(i+2>b.byteLength)return out;out.resistance=b.getInt16(i,true);i+=2;}
+   if(has(5)){if(i+2>b.byteLength)return out;i+=2;} // Ignora o nível de resistência: a BC710 reporta um valor fixo.
    if(has(6)){if(i+2>b.byteLength)return out;out.power=b.getInt16(i,true);i+=2;}
    if(has(7)){if(i+2>b.byteLength)return out;out.avgPower=b.getInt16(i,true);i+=2;}
    if(has(8)){if(i+5>b.byteLength)return out;out.energy=b.getUint16(i,true);i+=2;out.energyHour=b.getUint16(i,true);i+=2;out.energyMinute=b.getUint8(i);i++;}
@@ -167,14 +188,13 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    const distance=Number.isFinite(latest.distance)?latest.distance*distanceFactor:NaN;
    put('speed',Number.isFinite(latest.speed)?latest.speed*speedFactor:NaN,speedUnit);
    put('distance',distance,distanceUnit,2);
-   put('cadence',latest.cadence,'RPM');put('power',latest.power,'W',0);put('resistance',latest.resistance,'',0);
+   put('cadence',latest.cadence,'RPM');put('power',latest.power,'W',0);
    put('calories',latest.energy,'kcal',0);put('heart',latest.heart,'bpm',0);put('deviceTime',Number.isFinite(latest.elapsed)?latest.elapsed/60:NaN,'min');
    put('vSpeed',Number.isFinite(latest.speed)?latest.speed*speedFactor:NaN,'',1);
    put('vDistance',distance,'',2);$('vSpeedUnit').textContent=speedUnit;$('vDistanceUnit').textContent=distanceUnit;
    put('vCadence',latest.cadence,'',0);put('vPower',latest.power,'',0);
-   put('gSpeed',Number.isFinite(latest.speed)?latest.speed*speedFactor:NaN,speedUnit);
-   put('gDistance',distance,distanceUnit,2);put('gPower',latest.power,'W',0);
    renderCalculatedAverage();
+   renderGameHud();
    if(sessionActive)samples.push({timestamp:new Date().toISOString(),...latest,calculatedAvgSpeed:latest.calculatedAvgSpeed});
  }
  async function connect(){
