@@ -3,7 +3,7 @@
 Plataforma web de ciclismo indoor para a bicicleta YPOO X3 BC710, usando Bluetooth Low Energy e FTMS.
 
 ## Estado atual
-Primeiro protótipo: painel de treino, ligação FTMS, vídeo local com métricas sobrepostas, mini-jogo visual, sessões locais e exportação CSV.
+Protótipo: painel de treino, ligação FTMS, velocidade média calculada localmente, vídeos locais e do YouTube com métricas sobrepostas, mini-jogo visual, sessões locais e exportação CSV.
 
 ## Tecnologias
 - HTML, CSS e JavaScript sem dependências externas.
@@ -22,7 +22,10 @@ Primeiro protótipo: painel de treino, ligação FTMS, vídeo local com métrica
 - Ativar Bluetooth e conceder a permissão quando solicitada.
 - Os dados não transmitidos pela bicicleta são mostrados como indisponíveis.
 - A resistência da BC710 é ajustada manualmente nesta versão; o ponto de controlo FTMS não é usado.
-- As sessões e o histórico são guardados no armazenamento local do browser, não na nuvem.
+- A velocidade média é estimada a partir das leituras de velocidade recebidas durante uma sessão ativa; inicia a sessão antes de pedalar para calcular a média.
+- A velocidade média integra as leituras sucessivas (método trapezoidal); intervalos de notificações superiores a 5 segundos são ignorados para evitar estimativas erradas após suspensões do separador.
+- Links YouTube guardados e sessões ficam no armazenamento local do browser, não na nuvem.
+- Alguns vídeos YouTube não permitem reprodução incorporada; nesses casos será necessário abri-los diretamente no YouTube.
 
 ## Limitações conhecidas
 - As funcionalidades declaradas em `Fitness Machine Feature` não garantem que cada campo seja enviado em todos os pacotes `Indoor Bike Data`.
