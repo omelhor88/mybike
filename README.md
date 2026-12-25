@@ -3,7 +3,7 @@
 Plataforma web de ciclismo indoor para a bicicleta YPOO X3 BC710, usando Bluetooth Low Energy e FTMS.
 
 ## Estado atual
-Protótipo: painel de treino, ligação FTMS, velocidade média calculada localmente, vídeos locais e do YouTube com métricas sobrepostas, percurso virtual em primeira pessoa com velocidade controlada pela pedalada, avisos de subidas e descidas, sessões locais e exportação CSV.
+Protótipo: painel de treino, ligação FTMS, velocidade média calculada localmente, vídeos locais e do YouTube com métricas sobrepostas, percurso POV baseado em vídeo com velocidade sincronizada com a pedalada, avisos de subidas e descidas, sessões locais e exportação CSV.
 
 ## Tecnologias
 - HTML, CSS e JavaScript sem dependências externas.
@@ -27,14 +27,17 @@ Protótipo: painel de treino, ligação FTMS, velocidade média calculada localm
 - A velocidade média é estimada a partir das leituras de velocidade recebidas durante uma sessão ativa; inicia a sessão antes de pedalar para calcular a média.
 - A velocidade média integra as leituras sucessivas (método trapezoidal); intervalos de notificações superiores a 5 segundos são ignorados para evitar estimativas erradas após suspensões do separador.
 - Links YouTube guardados e sessões ficam no armazenamento local do browser, não na nuvem.
-- Alguns vídeos YouTube não permitem reprodução incorporada; nesses casos será necessário abri-los diretamente no YouTube.
+- Alguns vídeos YouTube não permitem reprodução incorporada; nesses casos será necessário escolher outro vídeo.
+- O leitor YouTube usa a IFrame Player API. A velocidade automática usa a opção suportada mais próxima disponibilizada por cada vídeo; certos vídeos só permitem 1×. Os vídeos locais podem usar velocidades intermédias contínuas.
+- A referência de 1× pode ser ajustada no separador Vídeo. Com o valor inicial de 20 km/h, por exemplo, 10 km/h pede aproximadamente 0,5× e 30 km/h pede aproximadamente 1,5×, limitado às velocidades suportadas pelo YouTube.
+- O modo Jogo usa um vídeo POV escolhido pelo utilizador como cenário realista, em vez de gerar uma paisagem 3D. O percurso e as sugestões de inclinação continuam a ser simulados com base na distância acumulada.
 - O botão próprio de ecrã inteiro maximiza o contentor inteiro do vídeo para manter as métricas MyBike visíveis sobre o vídeo.
 
 
 ## Limitações conhecidas
 - As funcionalidades declaradas em `Fitness Machine Feature` não garantem que cada campo seja enviado em todos os pacotes `Indoor Bike Data`.
 - Distância, cadência, potência, frequência cardíaca e calorias só aparecem quando o pacote FTMS correspondente os contém.
-- O jogo é um cenário 2D desenhado em Canvas com perspetiva de primeira pessoa e guiador visível; ainda não é um simulador 3D.
+- O modo Jogo não gera um mundo 3D: utiliza vídeo POV incorporado para dar uma perspetiva realista de estrada; é necessário selecionar um vídeo adequado no separador Vídeo.
 - A seleção de vídeo aceita ficheiros locais e links do YouTube guardados no navegador; não inclui catálogo próprio nem pesquisa automática de vídeos.
 
 ## Próximos passos
