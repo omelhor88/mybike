@@ -120,9 +120,9 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
   <section id="game" class="view hidden">
     <div class="card">
       <h2>Percurso realista — câmara na primeira pessoa</h2>
-      <p class="note">Escolhe um vídeo POV de ciclismo no separador Vídeo. Aqui usamos esse vídeo como estrada: quando pedalas mais depressa, o vídeo acelera; quando abrandas, fica mais lento. O guiador e a estrada dependem do enquadramento do vídeo escolhido.</p>
+      <p class="note">No separador Vídeo, escolhe um MP4 do teu dispositivo ou um vídeo do YouTube. Também podes carregar o GPX do percurso para usar o perfil real de altitude nas subidas e descidas. Quando pedalas mais depressa, o vídeo acelera; quando abrandas, fica mais lento.</p>
       <div class="game-video-stage" id="gameVideoStage">
-        <div id="gameVideoPlaceholder" class="game-video-placeholder">1. Vai ao separador Vídeo e cola um vídeo POV de ciclismo.<br>2. Volta aqui e carrega em Começar percurso.</div>
+        <div id="gameVideoPlaceholder" class="game-video-placeholder">1. Vai ao separador Vídeo e escolhe um MP4 local ou YouTube.<br>2. Opcional: carrega também o ficheiro GPX do percurso.<br>3. Volta aqui e carrega em Começar percurso.</div>
         <div id="gameYoutubePlayer" class="hidden" title="Percurso POV do YouTube"></div>
         <video id="gameLocalVideo" class="hidden" playsinline preload="metadata"></video>
         <div class="game-hud">
@@ -140,7 +140,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
         <button id="pauseGame" disabled>Pausar</button>
         <button id="resetGame">Recomeçar</button>
       </div>
-      <p class="note" style="margin-top:10px">O MyBike usa a velocidade real recebida da bicicleta para controlar a velocidade de reprodução. Define no separador Vídeo a velocidade que corresponde a 1×. As subidas e descidas são sugestões do percurso e não controlam a resistência da BC710.</p>
+      <p class="note" style="margin-top:10px">O MyBike usa a velocidade real recebida da bicicleta para controlar a velocidade de reprodução. Define no separador Vídeo a velocidade que corresponde a 1×. Quando carregas um GPX, as inclinações são calculadas pelo perfil de altitude do percurso. As sugestões não controlam a resistência da BC710.</p>
     </div>
   </section>
   <section id="history" class="view hidden"><div class="card"><h2>Histórico neste dispositivo</h2><p class="note">As sessões concluídas ficam guardadas neste navegador. Podes exportar os dados de cada sessão em CSV para Excel ou outras aplicações.</p><div id="historyList" class="note">Ainda não existem sessões guardadas.</div><button id="clearHistory" style="margin-top:12px">Apagar histórico local</button></div></section>
