@@ -31,7 +31,8 @@ video{width:100%;max-height:62vh;background:#05080e}.video-wrap #youtubePlayer,.
 .sync-settings label{display:flex;gap:7px;align-items:center;font-size:13px;color:var(--text)}
 .sync-settings input[type=checkbox]{accent-color:var(--accent)}
 .game-video-stage{position:relative;width:100%;height:min(72vh,720px);min-height:390px;background:#05080e;border:1px solid var(--line);border-radius:16px;overflow:hidden}
-#gameYoutubePlayer,#gameYoutubePlayer iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#gameYoutubePlayer,#gameYoutubePlayer iframe,#gameLocalVideo{position:absolute;inset:0;width:100%;height:100%;border:0}
+#gameLocalVideo{object-fit:contain;background:#05080e}
 .game-video-placeholder{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:25px;color:#d9e2ef;line-height:1.8;background:radial-gradient(ellipse at 50% 30%,#23415a,#080e18)}
 .game-hud{position:absolute;z-index:3;top:12px;left:12px;right:110px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
 .game-hud .chip{background:#07101bd9;border:1px solid #ffffff35;backdrop-filter:blur(5px);font-size:13px}
@@ -102,6 +103,11 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
       </div>
       <p class="note" id="videoMessage">Os links guardados ficam neste navegador/dispositivo.</p>
       <div class="row" style="margin-bottom:12px"><label class="note">Ou escolhe um vídeo local: <input type="file" id="videoFile" accept="video/*"></label></div>
+      <div class="row" style="margin-bottom:10px">
+        <label class="note">Percurso GPX: <input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label>
+        <label class="note">Configuração XML (opcional): <input type="file" id="routeXmlFile" accept=".xml,application/xml,text/xml"></label>
+      </div>
+      <p class="note" id="routeMessage">Ainda não foi carregado nenhum percurso GPX.</p>
       <div class="video-wrap">
         <div class="video-placeholder" id="videoPlaceholder">Cola um link do YouTube ou escolhe um vídeo local para começar 🚴</div>
         <video id="videoPlayer" class="hidden" controls controlsList="nofullscreen" playsinline></video>
@@ -118,6 +124,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
       <div class="game-video-stage" id="gameVideoStage">
         <div id="gameVideoPlaceholder" class="game-video-placeholder">1. Vai ao separador Vídeo e cola um vídeo POV de ciclismo.<br>2. Volta aqui e carrega em Começar percurso.</div>
         <div id="gameYoutubePlayer" class="hidden" title="Percurso POV do YouTube"></div>
+        <video id="gameLocalVideo" class="hidden" playsinline preload="metadata"></video>
         <div class="game-hud">
           <span class="chip">⚡ <b id="gSpeed">0.0</b> <span id="gSpeedUnit">km/h</span></span>
           <span class="chip">↔ <b id="gDistance">0.00</b> <span id="gDistanceUnit">km</span></span>
@@ -149,6 +156,8 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  let gameStarted=false, gameDistanceKm=0, gameLastFrame=null, gameSegmentKey=null, gameFrameId=null, lastGameUiUpdate=0, lastSpeedReceivedAt=0;
  let latest={}, samples=[], sessions=[], savedYoutubeLinks=[];
  let youtubeApiReady=false, currentYouTubeId=null, activeVideoSlot='video';
+ let selectedVideoSource=null, localVideoObjectUrl=null, localVideoName='';
+ let gpxRoute=null, gpxRouteName='', gpxMetadata=null;
  const youtubePlayers={video:null,game:null}, youtubePlayerReady={video:false,game:false}, youtubeRates={video:[1],game:[1]}, youtubeLoadedId={video:null,game:null}, youtubePendingCue={video:false,game:false}, youtubeLastSetRate={video:null,game:null};
  let localVideoRate=1;
  try{sessions=JSON.parse(localStorage.getItem('mybike_sessions')||'[]');if(!Array.isArray(sessions))sessions=[];}catch{sessions=[];}
@@ -229,9 +238,24 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    {end:5.00,key:'finish',name:'Estrada aberta',grade:0,kind:'flat',advice:'Último troço plano desta volta. Mantém o ritmo até completares os 5 km.'}
  ];
  function getRouteSegment(distanceKm){
+   if(gpxRoute && gpxRoute.points.length>1){
+     const length=gpxRoute.totalDistanceKm;
+     const position=((distanceKm%length)+length)%length;
+     const points=gpxRoute.points;
+     let low=0,high=points.length-1;
+     while(low<high){const mid=(low+high)>>1;if(points[mid].distanceKm<position)low=mid+1;else high=mid;}
+     const index=Math.max(0,Math.min(points.length-1,low));
+     const a=points[Math.max(0,index-10)], b=points[Math.min(points.length-1,index+10)];
+     const horizontalKm=Math.max(0.001,b.distanceKm-a.distanceKm);
+     const grade=Number.isFinite(a.ele)&&Number.isFinite(b.ele)?Math.max(-18,Math.min(18,((b.ele-a.ele)/(horizontalKm*1000))*100)):0;
+     const kind=grade>2.5?'climb':grade< -2.5?'downhill':'flat';
+     const label=gpxMetadata?.title||gpxRoute.name||'Percurso GPX';
+     return {key:'gpx-'+Math.floor(index/20),name:kind==='climb'?'Subida · '+label:kind==='downhill'?'Descida · '+label:label,grade:Math.round(grade),kind,advice:kind==='climb'?'O GPX indica uma subida. Ajusta manualmente a resistência e mantém uma cadência confortável.':kind==='downhill'?'O GPX indica uma descida. Aproveita para recuperar e aliviar a pedalada.':'Troço relativamente plano segundo o perfil de altitude do GPX. Mantém um ritmo estável.'};
+   }
    const position=distanceKm%5;
    return routeSegments.find(segment=>position<segment.end)||routeSegments[routeSegments.length-1];
  }
+ function getRouteLengthKm(){return gpxRoute?.totalDistanceKm>0?gpxRoute.totalDistanceKm:5;}
  function getCurrentSpeedKmh(){
    if(Date.now()-lastSpeedReceivedAt>2500 || !Number.isFinite(latest.speed))return 0;
    return Math.max(0,latest.speed);
@@ -255,9 +279,10 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    $('gDistanceUnit').textContent=miles?'mi':'km';
    const segment=getRouteSegment(gameDistanceKm);
    $('gGrade').textContent=(segment.grade>0?'+':'')+segment.grade+'%';
-   $('gLap').textContent=String(Math.floor(gameDistanceKm/5)+1);
+   $('gLap').textContent=String(Math.floor(gameDistanceKm/getRouteLengthKm())+1);
+   const gameLocal=$('gameLocalVideo');
    const p=youtubePlayers.game;
-   const rate=p&&youtubePlayerReady.game?safeGetPlaybackRate(p):1;
+   const rate=!gameLocal.classList.contains('hidden')?gameLocal.playbackRate:(p&&youtubePlayerReady.game?safeGetPlaybackRate(p):1);
    $('gVideoRate').textContent=Number.isFinite(rate)?rate.toFixed(2)+'×':'—';
    updateGameSegment();
  }
@@ -281,6 +306,13 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  function applyVideoSpeedSync(slot=activeVideoSlot){
    const enabled=$('syncVideoSpeed')?.checked!==false;
    const desired=getDesiredVideoRate();
+   if(slot==='game' && !$('gameLocalVideo').classList.contains('hidden') && $('gameLocalVideo').src){
+     const video=$('gameLocalVideo');
+     try{video.playbackRate=enabled?desired:1;}catch{}
+     $('gVideoRate').textContent=video.playbackRate.toFixed(2)+'×';
+     updateVideoRateStatus(enabled?'Vídeo local do percurso sincronizado: '+video.playbackRate.toFixed(2)+'×':'Sincronização desligada.');
+     return;
+   }
    if(slot==='video' && !$('videoPlayer').classList.contains('hidden') && $('videoPlayer').src){
      const video=$('videoPlayer');
      if(enabled){
@@ -329,28 +361,36 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    else gameFrameId=null;
  }
  function startGame(){
-   if(!currentYouTubeId){
+   const useLocal=selectedVideoSource==='local' && !!localVideoObjectUrl;
+   const useYouTube=selectedVideoSource==='youtube' && !!currentYouTubeId;
+   if(!useLocal&&!useYouTube){
      $('gameCoachTitle').textContent='Escolhe primeiro um vídeo POV';
-     $('gameCoachText').textContent='Vai ao separador Vídeo, cola um vídeo de estrada visto da bicicleta e carrega em Reproduzir YouTube. Depois regressa aqui.';
+     $('gameCoachText').textContent='No separador Vídeo, escolhe um MP4 do teu dispositivo ou carrega um link do YouTube. Depois regressa aqui.';
      return;
    }
    gameStarted=true;gameLastFrame=null;activeVideoSlot='game';
    $('startGame').disabled=true;$('pauseGame').disabled=false;
    updateGameSegment(true);renderGameHud();
-   ensureYoutubePlayer('game');
-   const player=youtubePlayers.game;
-   if(player&&youtubePlayerReady.game){
-     player.playVideo();
+   if(useLocal){
+     const video=$('gameLocalVideo');
+     $('gameVideoPlaceholder').classList.add('hidden');$('gameYoutubePlayer').classList.add('hidden');video.classList.remove('hidden');
+     if(video.src!==localVideoObjectUrl)video.src=localVideoObjectUrl;
+     try{video.currentTime=0;}catch{}
+     video.play().then(()=>applyVideoSpeedSync('game')).catch(()=>{$('gameCoachText').textContent='O navegador bloqueou a reprodução automática. Carrega no botão Começar percurso novamente.';});
      applyVideoSpeedSync('game');
    }else{
-     youtubePendingCue.game=true;
-     $('gameCoachText').textContent='O leitor está a carregar. Aguarda alguns segundos e, se necessário, carrega no botão de reprodução do vídeo.';
+     $('gameLocalVideo').pause();$('gameLocalVideo').classList.add('hidden');
+     ensureYoutubePlayer('game');
+     const player=youtubePlayers.game;
+     if(player&&youtubePlayerReady.game){player.playVideo();applyVideoSpeedSync('game');}
+     else{youtubePendingCue.game=true;$('gameCoachText').textContent='O leitor está a carregar. Aguarda alguns segundos e, se necessário, carrega em Play no vídeo.';}
    }
    if(gameFrameId===null)gameFrameId=requestAnimationFrame(gameLoop);
  }
  function pauseGame(){
    gameStarted=false;gameLastFrame=null;
    $('startGame').disabled=false;$('pauseGame').disabled=true;
+   const local=$('gameLocalVideo');if(!local.classList.contains('hidden'))local.pause();
    const player=youtubePlayers.game;
    if(player&&youtubePlayerReady.game)player.pauseVideo();
    renderGameHud();
@@ -358,6 +398,7 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  function resetGame(){
    gameStarted=false;gameDistanceKm=0;gameLastFrame=null;gameSegmentKey=null;
    $('startGame').disabled=false;$('pauseGame').disabled=true;
+   const local=$('gameLocalVideo');if(local.src){try{local.currentTime=0;}catch{}local.pause();}
    const player=youtubePlayers.game;
    if(player&&youtubePlayerReady.game){player.seekTo(0,true);player.pauseVideo();}
    updateGameSegment(true);renderGameHud();
@@ -366,17 +407,22 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  function showGame(){
    activeVideoSlot='game';
    if(youtubePlayers.video&&youtubePlayerReady.video)youtubePlayers.video.pauseVideo();
-   if(currentYouTubeId){
-     $('gameVideoPlaceholder').classList.add('hidden');
-     $('gameYoutubePlayer').classList.remove('hidden');
+   if(!$('videoPlayer').classList.contains('hidden'))$('videoPlayer').pause();
+   const hasLocal=selectedVideoSource==='local' && !!localVideoObjectUrl;
+   const hasYouTube=selectedVideoSource==='youtube' && !!currentYouTubeId;
+   if(hasLocal){
+     $('gameVideoPlaceholder').classList.add('hidden');$('gameYoutubePlayer').classList.add('hidden');
+     const local=$('gameLocalVideo');local.classList.remove('hidden');
+     if(local.src!==localVideoObjectUrl)local.src=localVideoObjectUrl;
+   }else if(hasYouTube){
+     $('gameVideoPlaceholder').classList.add('hidden');$('gameLocalVideo').classList.add('hidden');$('gameYoutubePlayer').classList.remove('hidden');
      ensureYoutubePlayer('game');
      const p=youtubePlayers.game;
      if(p&&youtubePlayerReady.game && youtubeLoadedId.game!==currentYouTubeId){
        try{p.cueVideoById(currentYouTubeId);youtubeLoadedId.game=currentYouTubeId;youtubeLastSetRate.game=null;}catch{}
      }else if(!p||!youtubePlayerReady.game)youtubePendingCue.game=true;
    }else{
-     $('gameVideoPlaceholder').classList.remove('hidden');
-     $('gameYoutubePlayer').classList.add('hidden');
+     $('gameVideoPlaceholder').classList.remove('hidden');$('gameYoutubePlayer').classList.add('hidden');$('gameLocalVideo').classList.add('hidden');
    }
    renderGameHud();
  }
@@ -443,6 +489,8 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
    }else{
      if(youtubePlayers.game&&youtubePlayerReady.game)youtubePlayers.game.pauseVideo();
    }
+   if(btn.dataset.tab!=='game')$('gameLocalVideo').pause();
+   if(btn.dataset.tab!=='video' && !$('videoPlayer').classList.contains('hidden'))$('videoPlayer').pause();
  }));
  $('units').addEventListener('change',()=>{updateUI({});renderGameHud();});
  $('startGame').addEventListener('click',startGame);
@@ -559,9 +607,10 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  function loadYouTube(){
    const raw=$('youtubeUrl').value.trim(),id=extractYouTubeId(raw);
    if(!id){$('videoMessage').textContent='Link inválido. Cola um link normal do YouTube, youtu.be, Shorts ou Live.';return;}
-   currentYouTubeId=id;activeVideoSlot='video';
+   currentYouTubeId=id;selectedVideoSource='youtube';activeVideoSlot='video';
    if(youtubePlayers.game&&youtubePlayerReady.game)youtubePlayers.game.pauseVideo();
-   $('videoPlayer').pause();$('videoPlayer').removeAttribute('src');$('videoPlayer').classList.add('hidden');
+   $('gameLocalVideo').pause();$('gameLocalVideo').classList.add('hidden');
+   $('videoPlayer').pause();$('videoPlayer').removeAttribute('src');$('videoPlayer').load();$('videoPlayer').classList.add('hidden');
    $('videoPlaceholder').classList.add('hidden');$('youtubePlayer').classList.remove('hidden');
    loadYouTubeApi();
    if(youtubeApiReady){
@@ -598,16 +647,89 @@ footer{color:var(--muted);font-size:12px;margin-top:22px;line-height:1.5}
  });
  $('videoFile').addEventListener('change',e=>{
    const f=e.target.files[0];if(!f)return;
-   activeVideoSlot='video';currentYouTubeId=null;
+   activeVideoSlot='video';currentYouTubeId=null;selectedVideoSource='local';localVideoName=f.name;
+   if(localVideoObjectUrl)URL.revokeObjectURL(localVideoObjectUrl);
+   localVideoObjectUrl=URL.createObjectURL(f);
    if(youtubePlayers.video&&youtubePlayerReady.video)youtubePlayers.video.pauseVideo();
    if(youtubePlayers.game&&youtubePlayerReady.game)youtubePlayers.game.pauseVideo();
+   $('gameLocalVideo').pause();$('gameLocalVideo').classList.add('hidden');
    $('youtubePlayer').classList.add('hidden');
-   $('videoPlaceholder').classList.add('hidden');$('videoPlayer').src=URL.createObjectURL(f);$('videoPlayer').classList.remove('hidden');
-   $('videoMessage').textContent='A reproduzir vídeo local. A velocidade também pode acompanhar a pedalada.';
+   $('videoPlaceholder').classList.add('hidden');$('videoPlayer').src=localVideoObjectUrl;$('videoPlayer').classList.remove('hidden');
+   $('videoMessage').textContent='MP4 local selecionado: '+localVideoName+'. O ficheiro fica no teu dispositivo e não é enviado para o site.';
    applyVideoSpeedSync('video');
  });
  renderSavedYoutube();
  $('clearHistory').addEventListener('click',()=>{if(confirm('Apagar todas as sessões guardadas neste navegador?')){sessions=[];localStorage.removeItem('mybike_sessions');renderHistory();}});
+function childText(node,name){
+   const el=Array.from(node.children||[]).find(child=>child.localName===name);
+   return el?el.textContent.trim():'';
+ }
+ function parseGpxFile(text,name){
+   const xml=new DOMParser().parseFromString(text,'application/xml');
+   if(xml.querySelector('parsererror'))throw new Error('O ficheiro GPX não é XML válido.');
+   const trackNodes=Array.from(xml.getElementsByTagName('*')).filter(el=>el.localName==='trkpt');
+   if(trackNodes.length<2)throw new Error('O GPX não contém pontos de percurso suficientes.');
+   const points=[];let totalDistanceKm=0,totalAscentM=0,previousEle=null,previous=null;
+   const haversine=(a,b)=>{
+     const rad=Math.PI/180,lat1=a.lat*rad,lat2=b.lat*rad,dLat=(b.lat-a.lat)*rad,dLon=(b.lon-a.lon)*rad;
+     const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+     return 6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+   };
+   for(const node of trackNodes){
+     const lat=Number(node.getAttribute('lat')),lon=Number(node.getAttribute('lon'));
+     if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
+     const eleText=childText(node,'ele'),eleValue=Number(eleText);
+     const ele=eleText!==''&&Number.isFinite(eleValue)?eleValue:null;
+     const time=childText(node,'time');
+     const descendants=Array.from(node.getElementsByTagName('*'));
+     const gps=descendants.find(el=>el.localName.toLowerCase()==='gps');
+     const hrEl=descendants.find(el=>el.localName.toLowerCase()==='hr');
+     const cadEl=descendants.find(el=>el.localName.toLowerCase()==='cad');
+     const speedAttr=gps?Number(gps.getAttribute('speed')):NaN;
+     const speed=Number.isFinite(speedAttr)?speedAttr:null;
+     const hrValue=hrEl?Number(hrEl.textContent):NaN;
+     const cadValue=cadEl?Number(cadEl.textContent):NaN;
+     const point={lat,lon,ele,time,speed,heart:Number.isFinite(hrValue)?hrValue:null,cadence:Number.isFinite(cadValue)?cadValue:null,distanceKm:totalDistanceKm};
+     if(previous){totalDistanceKm+=haversine(previous,point);point.distanceKm=totalDistanceKm;}
+     if(ele!==null&&previousEle!==null&&ele>previousEle)totalAscentM+=ele-previousEle;
+     if(ele!==null)previousEle=ele;
+     points.push(point);previous=point;
+   }
+   if(points.length<2||totalDistanceKm<=0)throw new Error('Não foi possível calcular a distância do GPX.');
+   return {name:name||'Percurso GPX',points,totalDistanceKm,totalAscentM};
+ }
+ function readXmlMetadata(text,name){
+   const xml=new DOMParser().parseFromString(text,'application/xml');
+   if(xml.querySelector('parsererror'))throw new Error('O ficheiro XML não é válido.');
+   const values={};
+   for(const key of ['name','title','framerate','start-frame','end-frame','gpx-file-path','video-file-path','information']){
+     const el=Array.from(xml.getElementsByTagName('*')).find(node=>node.localName===key);
+     if(el)values[key]=el.textContent.trim();
+   }
+   gpxMetadata={title:values.title||values.name||name||'Percurso',frameRate:Number(values.framerate)||null,startFrame:Number(values['start-frame'])||null,endFrame:Number(values['end-frame'])||null,videoPath:values['video-file-path']||'',gpxPath:values['gpx-file-path']||'',information:values.information||''};
+   renderRouteMessage();
+ }
+ function renderRouteMessage(){
+   const el=$('routeMessage');
+   if(!gpxRoute){el.textContent='Ainda não foi carregado nenhum percurso GPX.';return;}
+   const title=gpxMetadata?.title||gpxRoute.name;
+   let message=title+' · '+gpxRoute.totalDistanceKm.toFixed(2)+' km · '+Math.round(gpxRoute.totalAscentM)+' m de subida acumulada · '+gpxRoute.points.length+' pontos GPS.';
+   if(gpxMetadata?.frameRate)message+=' XML: '+gpxMetadata.frameRate+' fps';
+   if(localVideoName)message+=' · Vídeo: '+localVideoName;
+   el.textContent=message;
+ }
+ $('gpxFile').addEventListener('change',async e=>{
+   const f=e.target.files[0];if(!f)return;
+   try{
+     gpxRoute=parseGpxFile(await f.text(),f.name.replace(/\.gpx$/i,''));
+     gpxRouteName=f.name;renderRouteMessage();updateGameSegment(true);renderGameHud();
+   }catch(error){gpxRoute=null;renderRouteMessage();$('routeMessage').textContent='Erro ao carregar GPX: '+error.message;}
+ });
+ $('routeXmlFile').addEventListener('change',async e=>{
+   const f=e.target.files[0];if(!f)return;
+   try{readXmlMetadata(await f.text(),f.name);renderRouteMessage();}
+   catch(error){$('routeMessage').textContent='Erro ao ler XML: '+error.message;}
+ });
  let intervalTimer=null,remaining=0,phase='work',round=0;
  $('intervalStart').addEventListener('click',()=>{
    clearInterval(intervalTimer);const work=Math.max(10,Number($('workSec').value)||60),rest=Math.max(10,Number($('restSec').value)||60),total=Math.max(1,Math.min(30,Number($('rounds').value)||5));
