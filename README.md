@@ -3,7 +3,7 @@
 Plataforma web de ciclismo indoor para a bicicleta YPOO X3 BC710, usando Bluetooth Low Energy e FTMS.
 
 ## Estado atual
-Protótipo: painel de treino, ligação FTMS, velocidade média calculada localmente, vídeos MP4 locais e do YouTube, percurso POV sincronizado com a pedalada, importação de ficheiros GPX/XML para perfil de altitude e inclinação, sessões locais e exportação CSV.
+Protótipo: painel de treino, ligação FTMS, velocidade média calculada localmente, vídeos MP4 locais e do YouTube, percurso POV sincronizado com a pedalada, perfil GPX predefinido Le petit Menglonnais incluído, importação opcional de outros GPX e XML, sessões locais e exportação CSV.
 
 ## Tecnologias
 - HTML, CSS e JavaScript sem dependências externas.
@@ -22,7 +22,7 @@ Protótipo: painel de treino, ligação FTMS, velocidade média calculada localm
 - Ativar Bluetooth e conceder a permissão quando solicitada.
 - Os dados não transmitidos pela bicicleta são mostrados como indisponíveis.
 - O nível de resistência FTMS foi retirado da interface e das exportações porque a BC710 reportava um valor fixo. A resistência física continua a ser ajustada manualmente na bicicleta.
-- O percurso integra a velocidade recebida por Bluetooth para avançar pela estrada. Quando é importado um GPX, a distância e a inclinação apresentada são calculadas com base nos pontos e altitudes do ficheiro; sem GPX é usado um perfil demonstrativo.
+- O percurso integra a velocidade recebida por Bluetooth para avançar pela estrada. O perfil GPX Le petit Menglonnais é carregado automaticamente a partir de `routes/menglonnais.json`; o XML original com metadados está em `routes/menglonnais.xml`. Não é necessário carregar estes ficheiros manualmente.
 - Nas subidas, o MyBike apresenta uma sugestão para aumentar manualmente a resistência; nas descidas, sugere aliviar.
 - A velocidade média é estimada a partir das leituras de velocidade recebidas durante uma sessão ativa; inicia a sessão antes de pedalar para calcular a média.
 - A velocidade média integra as leituras sucessivas (método trapezoidal); intervalos de notificações superiores a 5 segundos são ignorados para evitar estimativas erradas após suspensões do separador.
@@ -30,7 +30,7 @@ Protótipo: painel de treino, ligação FTMS, velocidade média calculada localm
 - Alguns vídeos YouTube não permitem reprodução incorporada; nesses casos será necessário escolher outro vídeo.
 - O leitor YouTube usa a IFrame Player API. A velocidade automática usa a opção suportada mais próxima disponibilizada por cada vídeo; certos vídeos só permitem 1×. Os vídeos locais podem usar velocidades intermédias contínuas.
 - A referência de 1× pode ser ajustada no separador Vídeo. Com o valor inicial de 20 km/h, por exemplo, 10 km/h pede aproximadamente 0,5× e 30 km/h pede aproximadamente 1,5×, limitado às velocidades suportadas pelo YouTube.
-- O modo Jogo usa um vídeo POV escolhido pelo utilizador como cenário realista, em vez de gerar uma paisagem 3D. Aceita MP4 local e YouTube. O GPX é opcional e permite usar a distância e o perfil real de altitude do percurso para apresentar subidas e descidas.
+- O modo Jogo usa um vídeo POV escolhido no separador Vídeo como cenário realista, em vez de gerar uma paisagem 3D. Aceita MP4 local e YouTube. O perfil GPX predefinido permite usar a distância e as altitudes reais para apresentar subidas e descidas. As opções de percurso estão no separador Jogo; o separador Vídeo mantém as opções de reprodução.
 - O botão próprio de ecrã inteiro maximiza o contentor inteiro do vídeo para manter as métricas MyBike visíveis sobre o vídeo.
 
 
@@ -40,7 +40,8 @@ Protótipo: painel de treino, ligação FTMS, velocidade média calculada localm
 - O modo Jogo não gera um mundo 3D: utiliza vídeo POV incorporado para dar uma perspetiva realista de estrada; é necessário selecionar um vídeo adequado no separador Vídeo.
 - Os ficheiros MP4 são lidos localmente pelo navegador e não são enviados para o site; é necessário voltar a selecioná-los noutro dispositivo ou depois de fechar o navegador. Links YouTube podem ser guardados no armazenamento local do browser e abertos noutros momentos nesse mesmo dispositivo.
 - O modo Jogo também aceita MP4 local, com controlo contínuo da velocidade de reprodução. No YouTube, o controlo depende das velocidades que cada vídeo disponibiliza.
-- A importação GPX lê coordenadas, altitude e extensões de velocidade, cadência e frequência cardíaca; a inclinação do HUD é calculada a partir da altitude. O XML complementar é opcional e permite ler metadados como título e framerate.
+- O perfil predefinido foi derivado do GPX fornecido, com amostras de altitude a cada 5 segundos; a inclinação do HUD é calculada a partir da altitude. O XML original fornece título, framerate e intervalos de frames. É possível selecionar um GPX/XML alternativo na configuração do separador Jogo.
+- Crédito do percurso Le petit Menglonnais: cycling.vangestel.online, licença CC BY-NC-SA 4.0.
 - Ainda não existe integração com Google Drive.
 
 ## Próximos passos
