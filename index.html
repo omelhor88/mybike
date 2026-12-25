@@ -699,14 +699,22 @@ function childText(node,name){
    return {name:name||'Percurso GPX',points,totalDistanceKm,totalAscentM};
  }
  function readXmlMetadata(text,name){
-   const xml=new DOMParser().parseFromString(text,'application/xml');
+   const predefined=new Set(['amp','lt','gt','apos','quot']);
+   const safeText=text.replace(/&([A-Za-z][A-Za-z0-9]+);/g,(entity,key)=>{
+     if(predefined.has(key))return entity;
+     const decoder=document.createElement('textarea');decoder.innerHTML=entity;
+     const decoded=decoder.value;
+     return decoded===entity?'&amp;'+key+';':decoded;
+   });
+   const xml=new DOMParser().parseFromString(safeText,'application/xml');
    if(xml.querySelector('parsererror'))throw new Error('O ficheiro XML não é válido.');
    const values={};
-   for(const key of ['name','title','framerate','start-frame','end-frame','gpx-file-path','video-file-path','information']){
+   for(const key of ['name','title','framerate','start-frame','end-frame','gpx-file-path','video-file-path']){
      const el=Array.from(xml.getElementsByTagName('*')).find(node=>node.localName===key);
      if(el)values[key]=el.textContent.trim();
    }
-   gpxMetadata={title:values.title||values.name||name||'Percurso',frameRate:Number(values.framerate)||null,startFrame:Number(values['start-frame'])||null,endFrame:Number(values['end-frame'])||null,videoPath:values['video-file-path']||'',gpxPath:values['gpx-file-path']||'',information:values.information||''};
+   const info=Array.from(xml.getElementsByTagName('*')).filter(node=>node.localName==='information').map(node=>node.getAttribute('en')||node.getAttribute('de')||'').filter(Boolean);
+   gpxMetadata={title:values.title||values.name||name||'Percurso',frameRate:Number(values.framerate)||null,startFrame:Number(values['start-frame'])||null,endFrame:Number(values['end-frame'])||null,videoPath:values['video-file-path']||'',gpxPath:values['gpx-file-path']||'',information:info.slice(0,2).join(' · ').replace(/\\n/g,' · ')};
    renderRouteMessage();
  }
  function renderRouteMessage(){
@@ -714,7 +722,7 @@ function childText(node,name){
    if(!gpxRoute){el.textContent='Ainda não foi carregado nenhum percurso GPX.';return;}
    const title=gpxMetadata?.title||gpxRoute.name;
    let message=title+' · '+gpxRoute.totalDistanceKm.toFixed(2)+' km · '+Math.round(gpxRoute.totalAscentM)+' m de subida acumulada · '+gpxRoute.points.length+' pontos GPS.';
-   if(gpxMetadata?.frameRate)message+=' XML: '+gpxMetadata.frameRate+' fps';
+   if(gpxMetadata?.frameRate){message+=' XML: '+gpxMetadata.frameRate+' fps';if(gpxMetadata.startFrame&&gpxMetadata.endFrame)message+=' · frames '+gpxMetadata.startFrame+'–'+gpxMetadata.endFrame;}
    if(localVideoName)message+=' · Vídeo: '+localVideoName;
    el.textContent=message;
  }
